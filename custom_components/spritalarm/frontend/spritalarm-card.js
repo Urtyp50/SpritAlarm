@@ -4,6 +4,20 @@ const SA_BRAND = {
   "Turmöl": "#0a3d7a", "Genol": "#00843d", "Avia": "#d32f2f", "IQ": "#6a1b9a", "SOCAR": "#0093d0", "Diskont": "#455a64"
 };
 const SA_DARK_TEXT = new Set(["Shell", "Eni", "JET"]);
+// Logos are loaded from each brand's own website; if one fails, the coloured text badge is shown.
+const SA_LOGO = {
+  "OMV": "https://www.omv.at/de/apple-icon?501ffb4766b99abf",
+  "Avanti": "https://www.avanti.at/de/apple-icon?501ffb4766b99abf",
+  "BP": "https://www.bp.com/apple-icon.png?9d70f173904839e3",
+  "Shell": "https://www.shell.at/etc.clientlibs/amidala/clientlibs/theme-base/resources/favicon/apple-touch-icon.png",
+  "Eni": "https://www.eni.com/content/dam/enicom/images/favicons/favicon-96x96.png",
+  "JET": "https://www.jet-austria.at/assets/favicon/apple-icon-180x180.png",
+  "Turmöl": "https://xn--turml-mua.at/assets/favicons/apple-touch-icon.cbfef3ef.png",
+  "Genol": "https://www.genol.at/wp-content/uploads/2018/01/genol-logo-300x118.jpg",
+  "Avia": "https://www.avia.at/sites/www.avia.at/apple-touch-icon.png",
+  "IQ": "https://iqcard.at/wp-content/uploads/2021/09/iqcard-logo.png",
+  "SOCAR": "https://www.socarenergy.at/includes/socar_header_logo.png"
+};
 const SA_ACCENT = "#e65100";
 const SA_GREEN = "#2e7d32";
 
@@ -17,7 +31,9 @@ class SpritAlarmCard extends HTMLElement {
       stations: null, charging: null, filter: null, fuel_filter: null, radius: null,
       map: true,
       max_rows: 10,
-      max_charging: 6
+      max_charging: 6,
+      brand_logos: true,   // false = only coloured text badges
+      logos: {}            // override, e.g. { "OMV": "/local/omv.png" }
     }, cfg || {});
     if (!this._sr) this._sr = this.attachShadow({ mode: "open" });
     this._built = false;
@@ -124,6 +140,12 @@ class SpritAlarmCard extends HTMLElement {
   .rtop { display:flex; align-items:center; gap:8px; }
   .st { flex:0 0 auto; min-width:34px; height:34px; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
         font-size:.66rem; font-weight:700; letter-spacing:.03em; padding:0 6px; border-radius:9px; color:#fff; }
+  .logo { flex:0 0 auto; width:34px; height:34px; box-sizing:border-box; padding:2px; border-radius:9px; overflow:hidden; background:#fff;
+          box-shadow:0 0 0 1px var(--divider-color); display:flex; align-items:center; justify-content:center; }
+  .logo img { width:100%; height:100%; object-fit:contain; display:block; }
+  .logo.fail { display:none; }
+  .logo.fail + .st { display:flex; }
+  .st.alt { display:none; }
   .st.kw { flex-direction:column; line-height:1.05; font-size:.7rem; }
   .st.kw small { font-size:.55rem; font-weight:600; opacity:.85; }
   .nm { flex:1; min-width:0; }
@@ -159,6 +181,12 @@ class SpritAlarmCard extends HTMLElement {
          font-size:.62rem; font-weight:700; color:#fff; font-variant-numeric:tabular-nums; }
   .pin.best { height:24px; font-size:.72rem; z-index:3; box-shadow:0 1px 4px rgba(0,0,0,.35), 0 0 0 2px ${SA_ACCENT}; }
   .pin.np { width:12px; height:12px; padding:0; border-radius:50%; }
+  .pin.lg { background:#fff !important; color:#222 !important; padding:0 5px 0 2px; gap:3px; }
+  .pin.lg img { width:16px; height:16px; object-fit:contain; border-radius:4px; display:block; }
+  .pin.best.lg img { width:20px; height:20px; }
+  .pin.lg.np { width:20px; height:20px; padding:0; border-radius:50%; }
+  .pin.lg.np img { width:15px; height:15px; }
+  .pin.lg.fail img { display:none; }
   .pin { z-index:1; }
   .pin.ev { width:14px; height:14px; padding:0; border-radius:50%; background:${SA_GREEN}; z-index:0; opacity:.85;
             box-shadow:0 1px 3px rgba(0,0,0,.3), 0 0 0 1.5px #fff; }
@@ -390,11 +418,22 @@ class SpritAlarmCard extends HTMLElement {
       const txt = SA_DARK_TEXT.has(s.brand) ? "#222" : "#fff";
       const hasPrice = s.price !== null && s.price !== undefined;
       const tip = [s.name, hasPrice ? this._eur(s.price) : "kein Preis gemeldet", this._fmt(s.distance_km, 1) + " km"].join(" · ");
-      const cls = "pin" + (s === best ? " best" : "") + (hasPrice ? "" : " np");
-      return `<div class="${cls}" data-lat="${s.lat}" data-lon="${s.lon}" style="left:${x}px;top:${y}px;background:${col};color:${txt}" title="${this._esc(tip)}">${hasPrice ? this._fmt(s.price, 3) : ""}</div>`;
+      const logo = this._logo(s.brand);
+      const cls = "pin" + (s === best ? " best" : "") + (hasPrice ? "" : " np") + (logo ? " lg" : "");
+      const img = logo ? `<img alt="" src="${this._esc(logo)}" referrerpolicy="no-referrer">` : "";
+      return `<div class="${cls}" data-lat="${s.lat}" data-lon="${s.lon}" style="left:${x}px;top:${y}px;background:${col};color:${txt}" title="${this._esc(tip)}">${img}${hasPrice ? this._fmt(s.price, 3) : ""}</div>`;
     }).join("");
     E.mp.innerHTML = ev + fuel + `<div class="home" style="left:${w / 2}px;top:${h / 2}px" title="Startpunkt"><ha-icon icon="mdi:home"></ha-icon></div>`;
     E.mp.querySelectorAll(".pin").forEach((p) => p.addEventListener("click", () => this._route(parseFloat(p.dataset.lat), parseFloat(p.dataset.lon))));
+    // a logo that does not load falls back to the coloured pin
+    E.mp.querySelectorAll(".pin.lg img").forEach((img) => this._onFail(img, () => img.parentElement.classList.remove("lg")));
+  }
+  _logo(brand) {
+    const C = this._cfg;
+    return brand && C.brand_logos ? (C.logos[brand] || SA_LOGO[brand] || null) : null;
+  }
+  _onFail(img, fn) {
+    if (img.complete && !img.naturalWidth) fn(); else img.addEventListener("error", fn, { once: true });
   }
 
   _setFilter(v) {
@@ -536,7 +575,7 @@ class SpritAlarmCard extends HTMLElement {
     const lo = priced.length ? Math.min(...priced.map((s) => s.price)) : 0;
     const hi = priced.length ? Math.max(...priced.map((s) => s.price)) : 1;
     const rows = shown.slice(0, C.max_rows);
-    const rsig = JSON.stringify([rows, q, fuel, lo, hi]);
+    const rsig = JSON.stringify([rows, q, fuel, lo, hi, C.brand_logos]);
     if (E.rows._sig !== rsig) {
       E.rows._sig = rsig;
       if (!rows.length) {
@@ -550,9 +589,11 @@ class SpritAlarmCard extends HTMLElement {
           const pct = hasPrice ? this._pct(s.price, lo - 0.02, Math.max(hi, lo + 0.06)) : 0;
           const bar = s.alarm ? SA_ACCENT : pct < 45 ? "#2e7d32" : pct < 75 ? "#ef6c00" : "#8a8a8a";
           const meta = [[s.address, s.city].filter(Boolean).join(", "), s.open ? null : "geschlossen"].filter(Boolean).join(" · ");
+          const logo = this._logo(s.brand);
           return `<div class="row${s.alarm || s.favorite ? " hit" : ""}${s.open ? "" : " closed"}" data-lat="${s.lat}" data-lon="${s.lon}" title="Route planen">
             <div class="rtop">
-              <span class="st" style="background:${col};color:${txt}">${this._esc(s.brand || this._short(s.name))}</span>
+              ${logo ? `<span class="logo" title="${this._esc(s.brand)}"><img src="${this._esc(logo)}" alt="${this._esc(s.brand)}" loading="lazy" referrerpolicy="no-referrer"></span>` : ""}
+              <span class="st${logo ? " alt" : ""}" style="background:${col};color:${txt}">${this._esc(s.brand || this._short(s.name))}</span>
               <div class="nm"><b>${this._esc(s.name)}</b><em>${this._esc(meta || " ")}</em></div>
               ${s.favorite ? '<ha-icon class="star" icon="mdi:star"></ha-icon>' : ""}
               ${s.alarm ? '<ha-icon class="bell" icon="mdi:bell-ring"></ha-icon>' : ""}
@@ -562,6 +603,7 @@ class SpritAlarmCard extends HTMLElement {
           </div>`;
         }).join("");
         Array.from(E.rows.children).forEach((r) => r.dataset.lat && r.addEventListener("click", () => this._route(parseFloat(r.dataset.lat), parseFloat(r.dataset.lon))));
+        E.rows.querySelectorAll(".logo img").forEach((img) => this._onFail(img, () => img.parentElement.classList.add("fail")));
       }
     }
     E.more.textContent = shown.length > rows.length ? "… und " + (shown.length - rows.length) + " weitere in der Seitenleiste SpritAlarm"

@@ -51,7 +51,9 @@ type: custom:spritalarm-card
 
 Sie zeigt den billigsten Preis der gewählten Sorte, den Durchschnitt im Umkreis und die Zahl der Ladestationen. Dazu kommen eine kleine Karte mit Preis-Pins und Ladestationen rund um den Startpunkt, Suche und Sorten-Filter, alle Tankstellen mit Preis und Entfernung, die nächsten Ladestationen sowie die Preis-Alarme und Marken-Schalter. Ein Klick auf eine Tankstelle oder Ladestation öffnet die Route.
 
-Optionen: `title`, `subtitle`, `map: false` (ohne Karte), `max_rows` (Tankstellen, Standard 10), `max_charging` (Ladestationen, Standard 6).
+Optionen: `title`, `subtitle`, `map: false` (ohne Karte), `max_rows` (Tankstellen, Standard 10), `max_charging` (Ladestationen, Standard 6), `brand_logos: false` (nur farbige Marken-Kürzel statt Logos), `logos` (eigene Logos, z. B. `{ OMV: /local/omv.png }`).
+
+Die Logos der Tankstellenmarken lädt der Browser direkt von der Website der jeweiligen Marke. Lädt ein Logo nicht, erscheint stattdessen das farbige Marken-Kürzel.
 
 ## Einstellungen
 

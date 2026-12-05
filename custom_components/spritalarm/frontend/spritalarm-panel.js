@@ -12,6 +12,20 @@ const BRAND_CLASS = {
   OMV: "omv", Avanti: "avanti", BP: "bp", Shell: "shell", Eni: "eni", JET: "jet", "Turmöl": "turmoel",
   Genol: "genol", Avia: "avia", IQ: "iq", SOCAR: "socar", Diskont: "diskont",
 };
+// Logos are loaded from each brand's own website; if one fails, the coloured text badge is shown.
+const BRAND_LOGO = {
+  "OMV": "https://www.omv.at/de/apple-icon?501ffb4766b99abf",
+  "Avanti": "https://www.avanti.at/de/apple-icon?501ffb4766b99abf",
+  "BP": "https://www.bp.com/apple-icon.png?9d70f173904839e3",
+  "Shell": "https://www.shell.at/etc.clientlibs/amidala/clientlibs/theme-base/resources/favicon/apple-touch-icon.png",
+  "Eni": "https://www.eni.com/content/dam/enicom/images/favicons/favicon-96x96.png",
+  "JET": "https://www.jet-austria.at/assets/favicon/apple-icon-180x180.png",
+  "Turmöl": "https://xn--turml-mua.at/assets/favicons/apple-touch-icon.cbfef3ef.png",
+  "Genol": "https://www.genol.at/wp-content/uploads/2018/01/genol-logo-300x118.jpg",
+  "Avia": "https://www.avia.at/sites/www.avia.at/apple-touch-icon.png",
+  "IQ": "https://iqcard.at/wp-content/uploads/2021/09/iqcard-logo.png",
+  "SOCAR": "https://www.socarenergy.at/includes/socar_header_logo.png"
+};
 // E-Control day codes; FE = public holiday
 const DAYS = ["SO", "MO", "DI", "MI", "DO", "FR", "SA"];
 
@@ -127,6 +141,7 @@ class SpritAlarmPanel extends HTMLElement {
             ${s.alarm ? `<span class="alarm" title="Unter deinem Alarm von ${euro(limit)}">🔔 Alarm</span>` : ""}
             ${s.favorite ? `<span class="fav" title="Lieblingstankstelle">★ Favorit</span>` : ""}
             ${s.open ? "" : `<span class="shut">geschlossen</span>`}
+            ${BRAND_LOGO[s.brand] ? `<span class="blogo" title="${esc(s.brand)}"><img src="${esc(BRAND_LOGO[s.brand])}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : ""}
           </div>
           <h3>${esc(s.name)}</h3>
           <div class="pkg">${esc([s.address, [s.postal_code, s.city].filter(Boolean).join(" ")].filter(Boolean).join(", "))}</div>
@@ -310,6 +325,11 @@ class SpritAlarmPanel extends HTMLElement {
       menu.narrow = this._narrow;
     }
     root.querySelector(".refresh")?.addEventListener("click", () => this._refresh());
+    // a logo that does not load is hidden; the coloured brand badge stays
+    root.querySelectorAll(".blogo img").forEach((img) => {
+      const fail = () => img.parentElement.remove();
+      if (img.complete && !img.naturalWidth) fail(); else img.addEventListener("error", fail, { once: true });
+    });
     root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => this._set({ tab: b.dataset.tab, q: "" })));
     root.querySelectorAll("[data-fuel]").forEach((b) => b.addEventListener("click", () => this._set({ fuel: b.dataset.fuel })));
     root.querySelectorAll("[data-power]").forEach((b) =>
@@ -371,7 +391,10 @@ const STYLE = `
   .card.match { border:2px solid var(--warning-color,#ffa600); }
   .card.closed { opacity:.65; }
   .body { padding:12px 14px; display:flex; flex-direction:column; gap:4px; flex:1; }
-  .top { display:flex; gap:6px; flex-wrap:wrap; }
+  .top { display:flex; gap:6px; flex-wrap:wrap; align-items:flex-start; }
+  .blogo { margin-left:auto; width:40px; height:40px; box-sizing:border-box; padding:3px; border-radius:10px; overflow:hidden; background:#fff;
+           box-shadow:0 0 0 1px var(--divider-color); display:flex; align-items:center; justify-content:center; }
+  .blogo img { width:100%; height:100%; object-fit:contain; display:block; }
   .store, .alarm, .fav, .shut, .kw { font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; text-transform:uppercase; letter-spacing:.3px; }
   .store { background:var(--secondary-background-color); }
   .b-omv { background:#0b4ea2; color:#fff; } .b-avanti { background:#e30613; color:#fff; } .b-bp { background:#007f3e; color:#fff; }
