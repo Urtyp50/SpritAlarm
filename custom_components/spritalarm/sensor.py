@@ -140,10 +140,15 @@ class ChargingSensor(SpritAlarmEntity, SensorEntity):
         stations = self.coordinator.data.charging or []
         fast = [s for s in stations if (s.max_power_kw or 0) >= FAST_CHARGER_KW]
         nearest_fast = fast[0] if fast else None
+        priced = [s for s in stations if s.price_kwh is not None]
+        cheapest = min(priced, key=lambda s: (s.price_kwh, s.distance_km or 0)) if priced else None
         return {
             "source": self.coordinator.data.charging_source,
             "fast_chargers": len(fast),
             "nearest_fast_charger": nearest_fast.name if nearest_fast else None,
             "nearest_fast_charger_km": nearest_fast.distance_km if nearest_fast else None,
+            "stations_with_price": len(priced),
+            "cheapest_price_kwh": cheapest.price_kwh if cheapest else None,
+            "cheapest_price_station": cheapest.name if cheapest else None,
             "stations": [s.as_dict() for s in stations[:MAX_ROWS_ATTR]],
         }

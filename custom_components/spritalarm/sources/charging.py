@@ -71,6 +71,32 @@ def parse_power_kw(value: str | None) -> float | None:
     return round(best, 1) if best is not None else None
 
 
+_NUM = r"(\d+(?:[.,]\d+)?)"
+_CUR = r"(?:€|eur(?:o|os)?)"
+_PER = r"\s*(?:/|per|pro|je)\s*"
+_UNIT = r"(kwh|min(?:ute|uten)?)\b"
+_PRICE_RES = (
+    re.compile(_NUM + r"\s*" + _CUR + _PER + _UNIT),  # 0,59 €/kWh
+    re.compile(_CUR + r"\s*" + _NUM + _PER + _UNIT),  # € 0.59 per kWh
+    re.compile(_NUM + r"\s*ct" + _PER + _UNIT),  # 59 ct/kWh
+)
+
+
+def parse_charge_price(text: str | None) -> tuple[float | None, float | None]:
+    """Price per kWh and per minute from a free text such as '0,59 €/kWh; 0,10 €/min'.
+
+    The lowest price of each unit wins (e.g. AC and DC prices in one text).
+    """
+    found: dict[str, float] = {}
+    for i, rx in enumerate(_PRICE_RES):
+        for num, unit in rx.findall(str(text or "").lower()):
+            value = float(num.replace(",", ".")) / (100 if i == 2 else 1)
+            key = "kwh" if unit == "kwh" else "min"
+            if 0 < value < (5 if key == "kwh" else 2):  # ignore nonsense like '22 €/kWh'
+                found[key] = min(found.get(key, value), value)
+    return found.get("kwh"), found.get("min")
+
+
 def _count(value: str | None) -> int | None:
     m = re.match(r"\d+", str(value or ""))
     return int(m.group()) if m else None
@@ -101,6 +127,7 @@ def parse_overpass(data: dict, lat: float, lon: float, radius_km: float) -> list
         town = " ".join(x for x in (tags.get("addr:postcode"), tags.get("addr:city")) if x)
         operator = tags.get("operator") or tags.get("network") or tags.get("brand")
         fee = tags.get("charge") or {"no": "kostenlos", "yes": "kostenpflichtig"}.get(tags.get("fee", ""))
+        price_kwh, price_min = parse_charge_price(tags.get("charge"))
         stations.append(
             ChargingStation(
                 id=f"osm-{el.get('type', 'node')}-{el.get('id')}",
@@ -115,6 +142,8 @@ def parse_overpass(data: dict, lat: float, lon: float, radius_km: float) -> list
                 connectors=connectors,
                 opening_hours=tags.get("opening_hours"),
                 fee=fee,
+                price_kwh=price_kwh,
+                price_min=price_min,
                 source="openstreetmap",
             )
         )
@@ -156,6 +185,7 @@ def parse_ocm(data: list, lat: float, lon: float, radius_km: float) -> list[Char
         ]
         powers = [c.power_kw for c in connectors if c.power_kw]
         town = " ".join(str(x) for x in (a.get("Postcode"), a.get("Town")) if x)
+        price_kwh, price_min = parse_charge_price(poi.get("UsageCost"))
         stations.append(
             ChargingStation(
                 id=f"ocm-{poi.get('ID')}",
@@ -170,6 +200,8 @@ def parse_ocm(data: list, lat: float, lon: float, radius_km: float) -> list[Char
                 connectors=connectors,
                 opening_hours=a.get("AccessComments"),
                 fee=poi.get("UsageCost"),
+                price_kwh=price_kwh,
+                price_min=price_min,
                 source="openchargemap",
             )
         )

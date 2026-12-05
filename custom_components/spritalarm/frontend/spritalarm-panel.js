@@ -33,7 +33,16 @@ const FUEL_SORTS = {
   price: { label: "Preis", fn: (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) || (a.distance_km ?? 0) - (b.distance_km ?? 0) },
   distance: { label: "Entfernung", fn: (a, b) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9) },
 };
+const CHARGE_SORTS = {
+  distance: { label: "Entfernung", fn: (a, b) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9) },
+  price: { label: "Preis pro kWh", fn: (a, b) => (a.price_kwh ?? 1e9) - (b.price_kwh ?? 1e9) || (a.distance_km ?? 0) - (b.distance_km ?? 0) },
+};
 const POWER_STEPS = [0, 11, 50, 150];
+// "0,59 €/kWh · 0,10 €/min" from the parsed prices, or null
+const chargePrice = (s) =>
+  [s.price_kwh != null ? `${num(s.price_kwh, 2)} €/kWh` : null, s.price_min != null ? `${num(s.price_min, 2)} €/min` : null]
+    .filter(Boolean)
+    .join(" · ") || null;
 
 class SpritAlarmPanel extends HTMLElement {
   constructor() {
@@ -42,7 +51,7 @@ class SpritAlarmPanel extends HTMLElement {
     this._data = null;
     this._error = null;
     this._loading = false;
-    this._state = { tab: "fuel", fuel: null, q: "", onlyFavorites: false, sort: "price", power: 0 };
+    this._state = { tab: "fuel", fuel: null, q: "", onlyFavorites: false, sort: "price", chargeSort: "distance", power: 0 };
     try {
       Object.assign(this._state, JSON.parse(localStorage.getItem("spritalarm-panel") || "{}"));
     } catch (e) {
@@ -171,13 +180,14 @@ class SpritAlarmPanel extends HTMLElement {
           <div class="top">
             <span class="kw k-${tier}">⚡ ${kw ? `${num(kw, 0)} kW` : "Leistung ?"}</span>
             ${s.fast ? `<span class="fav">Schnelllader</span>` : ""}
+            ${chargePrice(s) ? `<span class="cprice">${chargePrice(s)}</span>` : ""}
           </div>
           <h3>${esc(s.name)}</h3>
           <div class="pkg">${esc([s.operator && s.operator !== s.name ? s.operator : null, s.address].filter(Boolean).join(" · "))}</div>
           ${plugs ? `<ul class="plugs">${plugs}</ul>` : ""}
           <div class="pl">${[km(s.distance_km), s.points ? `${s.points} ${s.points === 1 ? "Ladepunkt" : "Ladepunkte"}` : null].filter(Boolean).join(" · ")}</div>
           ${s.opening_hours ? `<div class="cond">Geöffnet: ${esc(s.opening_hours)}</div>` : ""}
-          ${s.fee ? `<div class="cond">Kosten: ${esc(s.fee)}</div>` : ""}
+          ${s.fee && s.fee !== chargePrice(s) ? `<div class="cond">Kosten: ${esc(s.fee)}</div>` : ""}
           <div class="foot">
             <span>${s.source === "openchargemap" ? "Open Charge Map" : "OpenStreetMap"}</span>
             <a href="${route(s.lat, s.lon)}" target="_blank" rel="noopener noreferrer">Route ↗</a>
@@ -237,20 +247,21 @@ class SpritAlarmPanel extends HTMLElement {
     if (!data.charging_enabled) {
       return `<div class="banner">Ladestationen sind aus. Einschalten unter Einstellungen → Geräte & Dienste → SpritAlarm → Konfigurieren.</div>`;
     }
-    const { q, power } = this._state;
+    const { q, power, chargeSort } = this._state;
     const needle = q.trim().toLowerCase();
     const all = data.charging || [];
     const list = all
       .filter((s) => (s.max_power_kw || 0) >= power)
-      .filter((s) => !needle || `${s.name} ${s.operator ?? ""} ${s.address ?? ""}`.toLowerCase().includes(needle));
+      .filter((s) => !needle || `${s.name} ${s.operator ?? ""} ${s.address ?? ""}`.toLowerCase().includes(needle))
+      .sort(CHARGE_SORTS[chargeSort]?.fn || CHARGE_SORTS.distance.fn);
     const fast = all.filter((s) => s.fast);
-    const strongest = all.reduce((m, s) => Math.max(m, s.max_power_kw || 0), 0);
+    const cheapest = all.filter((s) => s.price_kwh != null).sort(CHARGE_SORTS.price.fn)[0];
     return `
       <section class="stats">
         <div><span class="n">${all.length}</span><span>Ladestationen${data.radius_km ? ` im Umkreis ${num(data.radius_km, 0)} km` : ""}</span></div>
         <div><span class="n">${fast.length}</span><span>Schnelllader ab 50 kW</span></div>
         <div><span class="n">${fast[0] ? km(fast[0].distance_km) : "–"}</span><span>nächster Schnelllader${fast[0] ? ` · ${esc(fast[0].name)}` : ""}</span></div>
-        <div><span class="n">${strongest ? `${num(strongest, 0)} kW` : "–"}</span><span>stärkste Ladestation</span></div>
+        <div><span class="n">${cheapest ? `${num(cheapest.price_kwh, 2)} €` : "–"}</span><span>günstigster Preis pro kWh${cheapest ? ` · ${esc(cheapest.name)}` : ""}</span></div>
       </section>
       <section class="filters">
         <div class="chips">
@@ -259,6 +270,11 @@ class SpritAlarmPanel extends HTMLElement {
           ).join("")}
         </div>
         <input id="q" type="search" placeholder="Betreiber, Name oder Ort suchen…" value="${esc(q)}">
+        <select id="csort">
+          ${Object.entries(CHARGE_SORTS)
+            .map(([k, v]) => `<option value="${k}" ${chargeSort === k ? "selected" : ""}>${v.label}</option>`)
+            .join("")}
+        </select>
       </section>
       <div class="hint">
         Quelle: ${data.charging_source === "openchargemap" ? "Open Charge Map" : "OpenStreetMap"} · einmal pro Tag aktualisiert ·
@@ -337,6 +353,7 @@ class SpritAlarmPanel extends HTMLElement {
     );
     root.querySelector("#q")?.addEventListener("input", (e) => this._set({ q: e.target.value }));
     root.querySelector("#sort")?.addEventListener("change", (e) => this._set({ sort: e.target.value }));
+    root.querySelector("#csort")?.addEventListener("change", (e) => this._set({ chargeSort: e.target.value }));
     root.querySelector("#only")?.addEventListener("change", (e) => this._set({ onlyFavorites: e.target.checked }));
 
     if (focused) {
@@ -404,6 +421,7 @@ const STYLE = `
   .alarm { background:var(--warning-color,#ffa600); color:#222; }
   .fav { background:var(--secondary-background-color); color:var(--secondary-text-color); }
   .shut { background:var(--error-color,#db4437); color:#fff; }
+  .cprice { margin-left:auto; font-size:14px; font-weight:700; color:var(--primary-text-color); }
   .kw { color:#fff; } .k-hpc { background:#1b5e20; } .k-fast { background:#2e7d32; } .k-ac { background:#689f38; } .k-slow { background:#78909c; }
   h3 { margin:4px 0 0; font-size:16px; line-height:1.25; }
   .pkg { color:var(--secondary-text-color); font-size:13px; }

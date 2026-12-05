@@ -19,8 +19,8 @@ Home-Assistant-Integration, die die **günstigsten Tankstellen** und **E-Ladesta
 
 - **Seitenleiste „SpritAlarm“** mit zwei Reitern:
   - **Tanken**: alle Tankstellen als Karten, sortierbar nach Preis oder Entfernung, mit Suche, Filter nach Spritsorte und „nur Lieblingstankstellen“. Jede Karte zeigt die heutigen Öffnungszeiten, die Zahlungsarten und einen Link zur Route.
-  - **Laden**: Ladestationen mit Leistung, Steckertypen, Ladepunkten, Kosten und Route, filterbar ab 11, 50 oder 150 kW.
-- **Sensoren**: `sensor.spritalarm_tankstellen` (Anzahl plus Listen), `sensor.spritalarm_bester_preis_diesel` usw. (ein Sensor pro Spritsorte, €/l, mit Verlauf) und `sensor.spritalarm_ladestationen` (Anzahl, Schnelllader, nächster Schnelllader).
+  - **Laden**: Ladestationen mit Leistung, Steckertypen, Ladepunkten, Ladepreis (€/kWh bzw. €/min, wo bekannt) und Route, filterbar ab 11, 50 oder 150 kW und sortierbar nach Entfernung oder Preis.
+- **Sensoren**: `sensor.spritalarm_tankstellen` (Anzahl plus Listen), `sensor.spritalarm_bester_preis_diesel` usw. (ein Sensor pro Spritsorte, €/l, mit Verlauf) und `sensor.spritalarm_ladestationen` (Anzahl, Schnelllader, nächster Schnelllader, günstigster Preis pro kWh).
 - **Umkreis** (`number.spritalarm_umkreis`, auch in der Karte mit − / + änderbar): nur Tankstellen und Ladestationen im Umkreis (z. B. 10 km) um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position geht auf ca. 100 m gerundet an E-Control und OpenStreetMap.
 - **Preis-Alarm pro Spritsorte** (`number.spritalarm_alarm_unter_diesel_preis` usw., in der Karte mit − / + in 1-Cent-Schritten): Glocke und Benachrichtigung, wenn die günstigste offene Tankstelle im Umkreis höchstens so viel kostet. 0 = aus.
 - **Marken-Schalter**: `switch.spritalarm_alarm_omv`, `switch.spritalarm_alarm_turmol` usw., ein Schalter pro Marke. Ist mindestens einer an, gilt der Preis-Alarm nur für diese Tankstellen, und sie werden mit ★ hervorgehoben. Alle aus = alle Tankstellen. Eigene Marken trägst du unter *Lieblingstankstellen* in den Einstellungen ein, sie bekommen dann auch einen Schalter.

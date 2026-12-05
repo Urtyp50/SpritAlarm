@@ -628,7 +628,7 @@ class SpritAlarmCard extends HTMLElement {
             return `<div class="row" data-lat="${s.lat}" data-lon="${s.lon}" title="Route planen"><div class="rtop">
               <span class="st kw" style="background:${col}">${kw ? this._fmt(kw, 0) : "?"}<small>kW</small></span>
               <div class="nm"><b>${this._esc(s.name)}</b><em>${this._esc(meta || s.address || " ")}</em></div>
-              <div class="pr"><b>${this._fmt(s.distance_km, 1)} km</b><em>${s.points ? s.points + (s.points === 1 ? " Ladepunkt" : " Ladepunkte") : ""}</em></div>
+              <div class="pr"><b>${this._fmt(s.distance_km, 1)} km</b><em>${s.price_kwh != null ? this._fmt(s.price_kwh, 2) + " €/kWh" : s.price_min != null ? this._fmt(s.price_min, 2) + " €/min" : s.points ? s.points + (s.points === 1 ? " Ladepunkt" : " Ladepunkte") : ""}</em></div>
             </div></div>`;
           }).join("");
         Array.from(E.crows.children).forEach((r) => r.dataset.lat && r.addEventListener("click", () => this._route(parseFloat(r.dataset.lat), parseFloat(r.dataset.lon))));
