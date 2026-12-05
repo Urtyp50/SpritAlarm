@@ -73,6 +73,9 @@ class ChargingStation:
     connectors: list[Connector] = field(default_factory=list)
     opening_hours: str | None = None
     fee: str | None = None
+    # parsed from the fee text when it names a price, e.g. "0,59 €/kWh"
+    price_kwh: float | None = None
+    price_min: float | None = None
     source: str = "openstreetmap"
 
     @property
@@ -86,6 +89,7 @@ class ChargingStation:
 
     @classmethod
     def from_dict(cls, data: dict) -> ChargingStation:
-        data = {k: v for k, v in data.items() if k != "fast"}
+        known = cls.__dataclass_fields__
+        data = {k: v for k, v in data.items() if k in known}
         data["connectors"] = [Connector(**c) for c in data.get("connectors") or []]
         return cls(**data)

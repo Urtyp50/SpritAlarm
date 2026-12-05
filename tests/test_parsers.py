@@ -104,6 +104,27 @@ def test_ocm_parsing():
     s = stations[0]
     assert (s.id, s.operator, s.max_power_kw, s.fee) == ("ocm-1", "Energie AG", 75, "0,59 €/kWh")
     assert s.address == "Stadtplatz 1, 4400 Steyr"
+    assert (s.price_kwh, s.price_min) == (0.59, None)
+
+
+def test_charge_price():
+    p = charging.parse_charge_price
+    assert p("0,59 €/kWh") == (0.59, None)
+    assert p("EUR 0.49 per kWh; 0,10 EUR/min") == (0.49, 0.1)
+    assert p("AC 0,45 €/kWh, DC 0,69 €/kWh") == (0.45, None)
+    assert p("€0.79/kWh") == (0.79, None)
+    assert p("59 ct/kWh") == (0.59, None)
+    assert p("0,05 Euro pro Minute") == (None, 0.05)
+    assert p("kostenlos") == (None, None)
+    assert p("22 €/kWh") == (None, None)
+    assert p(None) == (None, None)
+
+
+def test_charging_station_from_old_cache():
+    """Stations cached by an older version (no price fields, extra keys) still load."""
+    s = charging.ChargingStation.from_dict({"id": "x", "name": "A", "operator": None, "address": None,
+                                            "lat": 1.0, "lon": 2.0, "fast": False, "gone": 1})
+    assert s.price_kwh is None and s.as_dict()["price_kwh"] is None
 
 
 def test_address():
