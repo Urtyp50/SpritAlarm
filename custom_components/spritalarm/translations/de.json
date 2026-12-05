@@ -1,0 +1,106 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "SpritAlarm ist bereits eingerichtet."
+    },
+    "error": {
+      "nothing_selected": "Wähle mindestens eine Spritsorte oder die Ladestationen."
+    },
+    "step": {
+      "user": {
+        "title": "SpritAlarm",
+        "description": "Günstigste Tankstellen (E-Control) und E-Ladestationen in deiner Nähe, mit Preis-Alarm.",
+        "data": {
+          "fuel_types": "Spritsorten",
+          "radius_km": "Umkreis um dein Zuhause",
+          "limit_DIE": "Alarm unter Dieselpreis",
+          "limit_SUP": "Alarm unter Super-95-Preis",
+          "limit_GAS": "Alarm unter CNG-Preis",
+          "favorite_brands": "Lieblingstankstellen (Marken, mit Komma getrennt)",
+          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
+          "charging": "E-Ladestationen anzeigen",
+          "min_power_kw": "Ladestationen ab Leistung",
+          "ocm_api_key": "Open-Charge-Map-API-Key (optional)"
+        },
+        "data_description": {
+          "radius_km": "Nur Tankstellen und Ladestationen in diesem Umkreis um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position wird auf ca. 100 m gerundet an E-Control und OpenStreetMap geschickt.",
+          "limit_DIE": "z. B. 1,55 €/l. 0 oder leer = kein Alarm.",
+          "favorite_brands": "z. B. OMV, Turmöl, JET. Diese Tankstellen werden hervorgehoben, und der Preis-Alarm gilt dann nur für sie. Leer = alle Tankstellen.",
+          "min_power_kw": "z. B. 50 für nur Schnelllader. 0 = alle.",
+          "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen)."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "nothing_selected": "Wähle mindestens eine Spritsorte oder die Ladestationen."
+    },
+    "step": {
+      "init": {
+        "title": "SpritAlarm",
+        "data": {
+          "fuel_types": "Spritsorten",
+          "radius_km": "Umkreis um dein Zuhause",
+          "limit_DIE": "Alarm unter Dieselpreis",
+          "limit_SUP": "Alarm unter Super-95-Preis",
+          "limit_GAS": "Alarm unter CNG-Preis",
+          "favorite_brands": "Lieblingstankstellen (Marken, mit Komma getrennt)",
+          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
+          "charging": "E-Ladestationen anzeigen",
+          "min_power_kw": "Ladestationen ab Leistung",
+          "ocm_api_key": "Open-Charge-Map-API-Key (optional)"
+        },
+        "data_description": {
+          "radius_km": "Nur Tankstellen und Ladestationen in diesem Umkreis um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position wird auf ca. 100 m gerundet an E-Control und OpenStreetMap geschickt.",
+          "limit_DIE": "z. B. 1,55 €/l. 0 oder leer = kein Alarm.",
+          "favorite_brands": "z. B. OMV, Turmöl, JET. Diese Tankstellen werden hervorgehoben, und der Preis-Alarm gilt dann nur für sie. Leer = alle Tankstellen.",
+          "min_power_kw": "z. B. 50 für nur Schnelllader. 0 = alle.",
+          "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "stations": {
+        "name": "Tankstellen"
+      },
+      "best_price": {
+        "name": "Bester Preis {fuel}"
+      },
+      "charging": {
+        "name": "Ladestationen"
+      }
+    },
+    "number": {
+      "radius": {
+        "name": "Umkreis"
+      },
+      "limit": {
+        "name": "Alarm unter {fuel}-Preis"
+      }
+    },
+    "select": {
+      "fuel_filter": {
+        "name": "Spritsorte"
+      }
+    },
+    "switch": {
+      "brand": {
+        "name": "Alarm {brand}"
+      }
+    },
+    "text": {
+      "filter": {
+        "name": "Filter"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Aktualisieren",
+      "description": "Spritpreise und Ladestationen neu abrufen."
+    }
+  }
+}

@@ -1,0 +1,111 @@
+"""Parser tests on real answers (Steyr, December 2026), without Home Assistant."""
+
+import json
+
+from conftest import FIXTURES
+
+from spritalarm.const import BRANDS
+from spritalarm.models import ChargingStation, brand_of, matches_brand
+from spritalarm.sources import charging, econtrol, osm
+
+HOME = (48.039, 14.419)  # Steyr
+
+
+def _load(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def test_econtrol_diesel():
+    stations = econtrol.parse(_load("econtrol_die.json"), "DIE", *HOME, BRANDS)
+    assert len(stations) == 10
+    priced = [s for s in stations if s.price is not None]
+    assert len(priced) == 5  # only the cheapest come with a price
+    first = stations[0]
+    assert (first.brand, first.price, first.fuel) == ("Avanti", 1.945, "DIE")
+    assert first.distance_km is not None and 0 < first.distance_km < 5
+    # cheapest first, stations without price last
+    assert [s.price for s in stations[:5]] == sorted(s.price for s in priced)
+    assert all(s.price is None for s in stations[5:])
+    assert {s.brand for s in stations} >= {"Avanti", "JET", "Turmöl", "BP", "Genol", "OMV", "IQ"}
+    assert first.opening_hours and first.opening_hours[0]["day"] == "MO"
+
+
+def test_econtrol_radius_and_cheapest():
+    stations = econtrol.parse(_load("econtrol_gas.json"), "GAS", *HOME, BRANDS)
+    assert econtrol.within(stations, None) == stations
+    near = econtrol.within(stations, 30)
+    assert near and all(s.distance_km <= 30 for s in near)
+    best = econtrol.cheapest(stations)
+    assert best.price == 1.49
+    closed = [dataclass_replace(s, open=False) if s.id == best.id else s for s in stations]
+    assert econtrol.cheapest(closed).id != best.id
+
+
+def dataclass_replace(obj, **kw):
+    from dataclasses import replace
+
+    return replace(obj, **kw)
+
+
+def test_econtrol_params_round_position():
+    p = econtrol.params(48.0391234, 14.4187654, "SUP")
+    assert (p["latitude"], p["longitude"], p["fuelType"]) == ("48.039", "14.419", "SUP")
+
+
+def test_brand_matching():
+    assert matches_brand("Turmöl Steyr", ["turmöl"])
+    assert matches_brand("AVANTI - Steyr Ennser Straße 16", ["Avanti"])
+    assert not matches_brand("Bpsomething", ["BP"])
+    assert brand_of("eni Behamberg / Steyr", BRANDS) == "Eni"
+    assert brand_of("Genol Lagerhaus Inn Traun Donau eGen", BRANDS) == "Genol"
+    assert brand_of("Autohaus Resch GmbH", BRANDS) is None
+
+
+def test_overpass_charging():
+    stations = charging.parse_overpass(_load("overpass_charging.json"), *HOME, 5)
+    assert stations and all(s.distance_km <= 5 for s in stations)
+    assert stations == sorted(stations, key=lambda s: s.distance_km)
+    smatrics = next(s for s in stations if s.operator == "SMATRICS" and any(c.type == "CCS" for c in s.connectors))
+    assert smatrics.max_power_kw == 150
+    assert {c.type for c in smatrics.connectors} == {"CCS", "Typ 2"}
+    assert smatrics.fast and smatrics.points == 4
+    # round trip through the cache
+    assert ChargingStation.from_dict(smatrics.as_dict()) == smatrics
+
+
+def test_power_parsing():
+    assert charging.parse_power_kw("22 kW") == 22
+    assert charging.parse_power_kw("3,7 kW") == 3.7
+    assert charging.parse_power_kw("22000 W") == 22
+    assert charging.parse_power_kw("50 kW;22 kW") == 50
+    assert charging.parse_power_kw(None) is None
+
+
+def test_overpass_query_uses_rounded_box():
+    q = charging.overpass_query(48.03912, 14.41876, 5)
+    assert "48.0391" not in q and '"amenity"="charging_station"' in q
+
+
+def test_ocm_parsing():
+    data = [
+        {
+            "ID": 1,
+            "NumberOfPoints": 2,
+            "UsageCost": "0,59 €/kWh",
+            "OperatorInfo": {"Title": "Energie AG"},
+            "AddressInfo": {"Title": "Stadtplatz", "AddressLine1": "Stadtplatz 1", "Town": "Steyr", "Postcode": "4400",
+                            "Latitude": 48.0385, "Longitude": 14.4195},
+            "Connections": [{"ConnectionTypeID": 33, "PowerKW": 75, "Quantity": 1}, {"ConnectionTypeID": 25, "PowerKW": 22}],
+        },
+        {"ID": 2, "AddressInfo": {"Title": "Weit weg", "Latitude": 47.0, "Longitude": 15.0}, "Connections": []},
+    ]
+    stations = charging.parse_ocm(data, *HOME, 5)
+    assert len(stations) == 1
+    s = stations[0]
+    assert (s.id, s.operator, s.max_power_kw, s.fee) == ("ocm-1", "Energie AG", 75, "0,59 €/kWh")
+    assert s.address == "Stadtplatz 1, 4400 Steyr"
+
+
+def test_address():
+    data = {"address": {"road": "Stadtplatz", "house_number": "27", "postcode": "4400", "city": "Steyr"}}
+    assert osm.parse_address(data) == "Stadtplatz 27, 4400 Steyr"

@@ -1,0 +1,106 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "SpritAlarm is already set up."
+    },
+    "error": {
+      "nothing_selected": "Choose at least one fuel type or the charging stations."
+    },
+    "step": {
+      "user": {
+        "title": "SpritAlarm",
+        "description": "Cheapest petrol stations (E-Control) and EV charging stations near you, with price alarm.",
+        "data": {
+          "fuel_types": "Fuel types",
+          "radius_km": "Radius around your home",
+          "limit_DIE": "Alarm below diesel price",
+          "limit_SUP": "Alarm below Super 95 price",
+          "limit_GAS": "Alarm below CNG price",
+          "favorite_brands": "Favourite stations (brands, comma separated)",
+          "notify_entity": "Notify entity (empty = HA notification)",
+          "charging": "Show EV charging stations",
+          "min_power_kw": "Charging stations from power",
+          "ocm_api_key": "Open Charge Map API key (optional)"
+        },
+        "data_description": {
+          "radius_km": "Only stations within this distance of the home location set in Home Assistant. 0 = all that E-Control returns. The position is sent to E-Control and OpenStreetMap rounded to about 100 m.",
+          "limit_DIE": "e.g. 1.55 €/l. 0 or empty = no alarm.",
+          "favorite_brands": "e.g. OMV, Turmöl, JET. These stations are highlighted and the price alarm only covers them. Empty = all stations.",
+          "min_power_kw": "e.g. 50 for fast chargers only. 0 = all.",
+          "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices)."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "nothing_selected": "Choose at least one fuel type or the charging stations."
+    },
+    "step": {
+      "init": {
+        "title": "SpritAlarm",
+        "data": {
+          "fuel_types": "Fuel types",
+          "radius_km": "Radius around your home",
+          "limit_DIE": "Alarm below diesel price",
+          "limit_SUP": "Alarm below Super 95 price",
+          "limit_GAS": "Alarm below CNG price",
+          "favorite_brands": "Favourite stations (brands, comma separated)",
+          "notify_entity": "Notify entity (empty = HA notification)",
+          "charging": "Show EV charging stations",
+          "min_power_kw": "Charging stations from power",
+          "ocm_api_key": "Open Charge Map API key (optional)"
+        },
+        "data_description": {
+          "radius_km": "Only stations within this distance of the home location set in Home Assistant. 0 = all that E-Control returns. The position is sent to E-Control and OpenStreetMap rounded to about 100 m.",
+          "limit_DIE": "e.g. 1.55 €/l. 0 or empty = no alarm.",
+          "favorite_brands": "e.g. OMV, Turmöl, JET. These stations are highlighted and the price alarm only covers them. Empty = all stations.",
+          "min_power_kw": "e.g. 50 for fast chargers only. 0 = all.",
+          "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "stations": {
+        "name": "Petrol stations"
+      },
+      "best_price": {
+        "name": "Best price {fuel}"
+      },
+      "charging": {
+        "name": "Charging stations"
+      }
+    },
+    "number": {
+      "radius": {
+        "name": "Radius"
+      },
+      "limit": {
+        "name": "Alarm below {fuel} price"
+      }
+    },
+    "select": {
+      "fuel_filter": {
+        "name": "Fuel type"
+      }
+    },
+    "switch": {
+      "brand": {
+        "name": "Alarm {brand}"
+      }
+    },
+    "text": {
+      "filter": {
+        "name": "Filter"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Fetch fuel prices and charging stations again."
+    }
+  }
+}

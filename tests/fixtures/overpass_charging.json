@@ -1,0 +1,511 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API 0.7.62.11 87bfad18",
+ "osm3s": {
+  "timestamp_osm_base": "2026-12-05T11:26:06Z",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+ },
+ "elements": [
+  {
+   "type": "node",
+   "id": 8825211511,
+   "lat": 48.0378915,
+   "lon": 14.4235233,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "capacity": "2",
+    "description": "SMATRICS Charging Station",
+    "fee": "yes",
+    "payment:electronic_purses": "yes",
+    "socket:type2": "2",
+    "socket:type2:output": "22 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8907958840,
+   "lat": 48.0399042,
+   "lon": 14.4221728,
+   "tags": {
+    "access": "customers",
+    "amenity": "charging_station",
+    "capacity": "6",
+    "description": "Ladestation Stadtplatzgarage, 4400 Steyr",
+    "fee": "yes",
+    "layer": "-2",
+    "location": "underground",
+    "note": "Die Ladestationen befinden sich im UG2 in der Nähe der Ausfahrt.",
+    "object:city": "Steyr",
+    "object:country": "AT",
+    "object:housenumber": "1A",
+    "object:postcode": "4400",
+    "object:street": "Dukarstraße",
+    "opening_hours": "24/7",
+    "operator": "Turmstrom",
+    "payment:app": "yes",
+    "socket:type2": "2",
+    "socket:type2:output": "11 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 10139506001,
+   "lat": 48.001562,
+   "lon": 14.409978,
+   "tags": {
+    "amenity": "charging_station",
+    "brand": "vkw vlotte",
+    "brand:website": "https://www.vlotte.at/",
+    "contact:phone": "+43 5574 9000",
+    "description": "Landhotel Eckhard",
+    "motorcar": "yes",
+    "opening_hours": "24/7",
+    "operator": "illwerke vkw",
+    "operator:wikidata": "Q97012080",
+    "operator:wikipedia": "de:Illwerke vkw",
+    "unsigned_ref": "E254720418"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11241238802,
+   "lat": 48.0551614,
+   "lon": 14.4227026,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "brand": "Mer",
+    "brand:wikidata": "Q100821564",
+    "capacity": "2",
+    "covered": "no",
+    "fee": "yes",
+    "network": "MER",
+    "operator": "Mer",
+    "operator:wikidata": "Q100821564",
+    "ref:EU:EVSE": "AT*MER*E001060*01;AT*MER*E001060*02",
+    "socket:type2_combo": "2",
+    "socket:type2_combo:output": "93 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11293204822,
+   "lat": 48.0780438,
+   "lon": 14.3761751,
+   "tags": {
+    "amenity": "charging_station",
+    "brand": "Swarco",
+    "fee": "yes",
+    "motorcar": "yes",
+    "motorcycle": "yes",
+    "opening_hours": "24/7",
+    "operator": "Swarco Traffic Austria",
+    "parking:fee": "no",
+    "socket:type2": "2",
+    "socket:type2:output": "11 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12073457916,
+   "lat": 48.0380725,
+   "lon": 14.3879284,
+   "tags": {
+    "amenity": "charging_station",
+    "bicycle": "no",
+    "capacity:motorcar": "2",
+    "operator": "ELLA GmbH & Co KG"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12330254035,
+   "lat": 48.0262007,
+   "lon": 14.4183227,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "capacity": "3",
+    "fee": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12396490497,
+   "lat": 48.0413582,
+   "lon": 14.428344,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "4",
+    "fee": "yes",
+    "motorcar": "yes",
+    "opening_hours": "24/7",
+    "operator": "SMATRICS",
+    "operator:wikidata": "Q87212466",
+    "ref:EU:EVSE": "AT*SMA*EAT0403124*001DC;AT*SMA*EAT0403124*002DC",
+    "socket:type2": "2",
+    "socket:type2:output": "11 kW",
+    "socket:type2_combo": "2",
+    "socket:type2_combo:output": "150 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12396504021,
+   "lat": 48.0425212,
+   "lon": 14.4353421,
+   "tags": {
+    "amenity": "charging_station"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12396511013,
+   "lat": 48.0532876,
+   "lon": 14.4203832,
+   "tags": {
+    "amenity": "charging_station"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12396511014,
+   "lat": 48.0536883,
+   "lon": 14.4196875,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "6",
+    "operator": "Linz AG",
+    "operator:wikidata": "Q1827148",
+    "ref:EU:EVSE": "AT*LAG*E1195*1;AT*LAG*E1195*2;AT*LAG*E1195*3;AT*LAG*E1195*4;AT*LAG*E1198*1;AT*LAG*E1198*2",
+    "socket:type2": "4",
+    "socket:type2:output": "11 kW",
+    "socket:type2_combo": "2",
+    "socket:type2_combo:output": "150 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12396511019,
+   "lat": 48.0551642,
+   "lon": 14.4209138,
+   "tags": {
+    "amenity": "charging_station",
+    "brand": "Mer",
+    "capacity": "3",
+    "operator": "Lidl",
+    "operator:wikidata": "Q151954",
+    "ref:EU:EVSE": "AT*LDL*E00000160;AT*LDL*E00000161;AT*LDL*E00000162",
+    "socket:chademo": "1",
+    "socket:chademo:output": "50 kW",
+    "socket:type2": "1",
+    "socket:type2:output": "22 kW",
+    "socket:type2_combo": "1",
+    "socket:type2_combo:output": "50 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12861946348,
+   "lat": 48.0345394,
+   "lon": 14.4242439,
+   "tags": {
+    "amenity": "charging_station"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12942368052,
+   "lat": 48.0484671,
+   "lon": 14.4156527,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "bicycle": "no",
+    "capacity": "4",
+    "fee": "yes",
+    "motorcar": "yes",
+    "operator": "SMATRICS",
+    "operator:wikidata": "Q87212466",
+    "parking:fee": "no",
+    "ref:EU:EVSE": "AT*SMA*EAT0403512*001DC;AT*SMA*EAT0403512*002DC;AT*SMA*EAT0403512*003DC;AT*SMA*EAT0403512*004DC",
+    "socket:type2_combo": "4",
+    "socket:type2_combo:output": "150 kW",
+    "source": "https://www.ladestellen.at/#/electric",
+    "website": "https://smatrics.com/de/impressum"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12942380778,
+   "lat": 48.0489883,
+   "lon": 14.4147203,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "bicycle": "no",
+    "capacity": "4",
+    "fee": "yes",
+    "motorcar": "yes",
+    "operator": "SMATRICS",
+    "operator:wikidata": "Q87212466",
+    "parking:fee": "no",
+    "socket:type2": "4",
+    "socket:type2:output": "22 kW"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12942393423,
+   "lat": 48.049328,
+   "lon": 14.4144471,
+   "tags": {
+    "access": "no",
+    "amenity": "charging_station",
+    "bicycle": "no",
+    "brand": "Tesla Supercharger",
+    "brand:wikidata": "Q17089620",
+    "capacity": "8",
+    "construction:amenity": "charging_station",
+    "fee": "yes",
+    "maxstay": "unlimited",
+    "motorcar": "yes",
+    "name": "Tesla Supercharger",
+    "network": "Tesla",
+    "opening_hours": "24/7",
+    "operator": "Tesla",
+    "operator:wikidata": "Q478214",
+    "parking:fee": "no",
+    "ref:tesla": "32601",
+    "socket:tesla_supercharger_ccs": "8",
+    "socket:tesla_supercharger_ccs:output": "250kW",
+    "socket:type2_combo": "8",
+    "socket:type2_combo:output": "250 kW",
+    "website": "https://www.tesla.com/findus/location/supercharger/32601"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12999830071,
+   "lat": 48.0605345,
+   "lon": 14.4211264,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "capacity": "2",
+    "operator": "Linz AG",
+    "operator:wikidata": "Q1827148",
+    "ref:EU:EVSE": "AT*LAG*E1263*1;AT*LAG*E1263*2",
+    "socket:type2_combo": "2",
+    "socket:type2_combo:output": "160 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13020652690,
+   "lat": 48.0670488,
+   "lon": 14.4210471,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "3",
+    "ref:EU:EVSE": "AT*120*E0000085;AT*120*E0000086;AT*120*E0000087",
+    "socket:chademo": "1",
+    "socket:chademo:output": "50 kW",
+    "socket:type2": "1",
+    "socket:type2:output": "22 kW",
+    "socket:type2_combo": "1",
+    "socket:type2_combo:output": "50 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13121347502,
+   "lat": 48.0414895,
+   "lon": 14.4265911,
+   "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "bicycle": "no",
+    "brand": "EVN",
+    "capacity": "6",
+    "fee": "yes",
+    "fixme": "location is only approximate",
+    "motorcar": "yes",
+    "operator": "EVN",
+    "operator:wikidata": "Q872140",
+    "payment:membership_card": "yes",
+    "ref:EU:EVSE": "AT*EVN*E2317*1;AT*EVN*E2317*2;AT*EVN*E2318*1;AT*EVN*E2318*2;AT*EVN*E2379*1;AT*EVN*E2379*2",
+    "socket:type2_combo": "6",
+    "socket:type2_combo:output": "60 kW -150 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13326691210,
+   "lat": 48.042989,
+   "lon": 14.4177868,
+   "tags": {
+    "amenity": "charging_station",
+    "bicycle": "no",
+    "capacity": "4",
+    "contact:phone": "+43 732 3400-4000",
+    "fee": "yes",
+    "motorcar": "yes",
+    "operator": "Linz AG",
+    "operator:wikidata": "Q1827148",
+    "ref:EU:EVSE": "AT*LAG*E1131*1;AT*LAG*E1131*2;AT*LAG*E1131*3;AT*LAG*E1131*4",
+    "socket:type2": "4",
+    "socket:type2:output": "11 kW",
+    "source": "https://www.ladestellen.at/#/electric",
+    "website": "https://www.strommobil.at"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13326704717,
+   "lat": 48.0347601,
+   "lon": 14.4083456,
+   "tags": {
+    "amenity": "charging_station",
+    "contact:phone": "+43 800 818 000",
+    "fee": "yes",
+    "motorcar": "yes",
+    "operator": "Energie AG",
+    "operator:wikidata": "Q1231542",
+    "payment:app": "yes",
+    "payment:credit_cards": "yes",
+    "payment:membership_card": "yes",
+    "ref:EU:EVSE": "AT*ENA*E02136",
+    "socket:type2": "1",
+    "socket:type2:output": "11 kW",
+    "source": "https://www.ladestellen.at/#/electric",
+    "website": "https://www.energieag.at/privat/elektromobilitaet"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13326704723,
+   "lat": 48.0376003,
+   "lon": 14.4146839,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "2",
+    "fee": "yes",
+    "indoor": "yes",
+    "motorcar": "yes",
+    "opening_hours": "24/7",
+    "operator": "SMATRICS",
+    "operator:wikidata": "Q87212466",
+    "payment:app": "yes",
+    "payment:membership_card": "yes",
+    "socket:type2": "2",
+    "socket:type2:output": "17 kW",
+    "source": "https://www.ladestellen.at/#/electric",
+    "website": "https://smatrics.com/de/impressum"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13503904769,
+   "lat": 48.0759821,
+   "lon": 14.4252294,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "2",
+    "contact:phone": "+43 50 2277 2299",
+    "fee": "yes",
+    "motorcar": "yes",
+    "operator": "da emobil",
+    "operator:wikidata": "Q114946167",
+    "ref:EU:EVSE": "AT*DAS*E10000731;AT*DAS*E10000732",
+    "socket:type2": "2",
+    "socket:type2:output": "22 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13596298505,
+   "lat": 48.0491073,
+   "lon": 14.4758247,
+   "tags": {
+    "amenity": "charging_station",
+    "brand": "ChargePoint",
+    "brand:wikidata": "Q5176149",
+    "capacity": "2",
+    "contact:phone": "+43 6452 21200",
+    "fee": "yes",
+    "motorcar": "yes",
+    "name": "ChargePoint",
+    "opening_hours": "24/7",
+    "operator": "ChargePoint",
+    "operator:wikidata": "Q5176149",
+    "payment:app": "yes",
+    "ref:EU:EVSE": "AT*HTB*E1015569;AT*HTB*E1015570",
+    "socket:type2": "2",
+    "socket:type2:output": "22kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13596298506,
+   "lat": 48.0438401,
+   "lon": 14.4707821,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "12",
+    "fee": "yes",
+    "motorcar": "yes",
+    "operator": "Plenitude On The Road",
+    "ref:EU:EVSE": "AT*PLN*EH001526*1;AT*PLN*EH001526*2;AT*PLN*EH001526*3;AT*PLN*EH001528*1;AT*PLN*EH001528*2;AT*PLN*EH001528*3;AT*PLN*EH001539*1;AT*PLN*EH001539*2;AT*PLN*EH001539*3;AT*PLN*EH001540*1;AT*PLN*EH001540*2;AT*PLN*EH001540*3",
+    "socket:chademo": "4",
+    "socket:chademo:output": "50 kW",
+    "socket:type2_combo": "8",
+    "socket:type2_combo:output": "300 kW",
+    "source": "https://www.ladestellen.at/#/electric"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13969974546,
+   "lat": 48.0550179,
+   "lon": 14.4491601,
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "2",
+    "fee": "yes",
+    "level": "0",
+    "motorcar": "yes",
+    "opening_hours": "24/7",
+    "operator": "eMotion"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1332693153,
+   "center": {
+    "lat": 48.0434642,
+    "lon": 14.3895158
+   },
+   "tags": {
+    "amenity": "charging_station",
+    "capacity": "4",
+    "fee": "yes",
+    "name": "Hofer",
+    "operator": "Linz AG",
+    "operator:wikidata": "Q1827148",
+    "ref:EU:EVSE": "AT*LAG*E1267*1; AT*LAG*E1267*2; AT*LAG*E1268*1; AT*LAG*E1268*2",
+    "socket:type2_combo": "4"
+   }
+  }
+ ]
+}
