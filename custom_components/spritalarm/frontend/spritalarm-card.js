@@ -28,10 +28,11 @@ class SpritAlarmCard extends HTMLElement {
     this._cfg = Object.assign({
       // Entity ids are found automatically (platform spritalarm); set them only to override.
       title: "SpritAlarm", subtitle: "Spritpreise & Ladestationen",
-      stations: null, charging: null, filter: null, fuel_filter: null, radius: null,
+      stations: null, charging: null, filter: null, fuel_filter: null, radius: null, commute: null, commute_detour: null,
       map: true,
       max_rows: 10,
       max_charging: 6,
+      max_commute: 8,      // stations on the way (commuter mode)
       brand_logos: true,   // false = only coloured text badges
       logos: {}            // override, e.g. { "OMV": "/local/omv.png" }
     }, cfg || {});
@@ -58,6 +59,8 @@ class SpritAlarmCard extends HTMLElement {
     C.filter = C.filter || by("text", "filter");
     C.fuel_filter = C.fuel_filter || by("select", "fuel_filter");
     C.radius = C.radius || by("number", "radius");
+    C.commute = C.commute || by("sensor", "commute");
+    C.commute_detour = C.commute_detour || by("number", "commute_detour");
     this._bestIds = all("sensor", "best_price");
     this._limitIds = all("number", "limit");
     this._ids = true;
@@ -137,6 +140,9 @@ class SpritAlarmCard extends HTMLElement {
   .row { border-radius:12px; padding:9px 10px; background:var(--secondary-background-color); cursor:pointer; }
   .row.hit { box-shadow:inset 0 0 0 1px rgba(230,81,0,.55); }
   .row.closed { opacity:.6; }
+  .tip { margin:2px 0 10px; padding:9px 12px; border-radius:12px; font-size:.84rem; line-height:1.35;
+         background:rgba(46,125,50,.12); box-shadow:inset 0 0 0 1px rgba(46,125,50,.45); cursor:pointer; }
+  .tip b { color:${SA_GREEN}; }
   .rtop { display:flex; align-items:center; gap:8px; }
   .st { flex:0 0 auto; min-width:34px; height:34px; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
         font-size:.66rem; font-weight:700; letter-spacing:.03em; padding:0 6px; border-radius:9px; color:#fff; }
@@ -271,6 +277,20 @@ class SpritAlarmCard extends HTMLElement {
     <div class="rows" id="rows"></div>
     <div class="more" id="more"></div>
   </div>
+  <div class="sec hide" id="secW">
+    <div class="lbl">Auf dem Weg<span id="lW"></span></div>
+    <div class="urow">
+      <ha-icon class="uic" icon="mdi:car-arrow-right"></ha-icon>
+      <div class="addr"><em id="wR">Pendelstrecke</em><b id="wT">–</b></div>
+      <div class="step">
+        <button id="wm" title="Weniger Umweg"><ha-icon icon="mdi:minus"></ha-icon></button>
+        <b id="wv">–</b>
+        <button id="wp" title="Mehr Umweg"><ha-icon icon="mdi:plus"></ha-icon></button>
+      </div>
+    </div>
+    <div class="tip hide" id="wTip"></div>
+    <div class="rows" id="wrows"></div>
+  </div>
   <div class="sec" id="secC">
     <div class="lbl">Ladestationen<span id="lC"></span></div>
     <div class="rows" id="crows"></div>
@@ -294,6 +314,7 @@ class SpritAlarmCard extends HTMLElement {
       tP: $("tP"), vP: $("vP"), sP: $("sP"), vA: $("vA"), sA: $("sA"), vC: $("vC"), sC: $("sC"), eP: $("eP"),
       q: $("q"), qx: $("qx"), fuels: $("fuels"), lA: $("lA"), rows: $("rows"), more: $("more"),
       secC: $("secC"), lC: $("lC"), crows: $("crows"), bC: $("bC"),
+      secW: $("secW"), lW: $("lW"), wR: $("wR"), wT: $("wT"), wv: $("wv"), wm: $("wm"), wp: $("wp"), wTip: $("wTip"), wrows: $("wrows"),
       lB: $("lB"), lims: $("lims"), brands: $("brands"), tB: $("tB"), bB: $("bB"),
       map: $("map"), mt: $("mt"), mc: $("mc"), mcc: $("mcc"), mp: $("mp"), moff: $("moff"), lU: $("lU"), addr: $("addr"),
       rv: $("rv"), rm: $("rm"), rp: $("rp"), secD: $("secD"), tDi: $("tDi") };
@@ -328,6 +349,8 @@ class SpritAlarmCard extends HTMLElement {
     };
     $("rm").addEventListener("click", () => this._stepper(C.radius, 0, 100, -1, 0));
     $("rp").addEventListener("click", () => this._stepper(C.radius, 0, 100, 1, 0));
+    $("wm").addEventListener("click", () => this._stepper(C.commute_detour, 0, 5, -0.5, 1));
+    $("wp").addEventListener("click", () => this._stepper(C.commute_detour, 0, 5, 0.5, 1));
     if (window.ResizeObserver) {
       this._ro = new ResizeObserver(() => { this._mapSig = null; this._render(); });
       this._ro.observe($("map"));
@@ -427,6 +450,58 @@ class SpritAlarmCard extends HTMLElement {
     E.mp.querySelectorAll(".pin").forEach((p) => p.addEventListener("click", () => this._route(parseFloat(p.dataset.lat), parseFloat(p.dataset.lon))));
     // a logo that does not load falls back to the coloured pin
     E.mp.querySelectorAll(".pin.lg img").forEach((img) => this._onFail(img, () => img.parentElement.classList.remove("lg")));
+  }
+  // Commuter mode: stations along the route, cheapest first, with km along the way and detour.
+  _renderCommute(fuel, names, q, homePriced) {
+    const E = this._el, C = this._cfg;
+    const wo = this._o(C.commute);
+    E.secW.classList.toggle("hide", !wo);
+    if (!wo) return;
+    const a = wo.attributes;
+    const pend = this._pend[C.commute_detour] !== undefined;
+    const detour = pend ? this._pend[C.commute_detour] : (this._v(C.commute_detour) ?? a.max_detour_km ?? 2);
+    E.wv.textContent = this._fmt(detour, 1) + " km";
+    E.wv.classList.toggle("pend", pend);
+    E.wm.disabled = !C.commute_detour || detour <= 0;
+    E.wp.disabled = !C.commute_detour || detour >= 5;
+    const place = (t) => String(t || "").split(",").slice(-1)[0].trim() || "?";
+    E.wR.textContent = a.from && a.to ? place(a.from) + " → " + place(a.to) : "Pendelstrecke";
+    E.wT.textContent = a.distance_km != null ? this._fmt(a.distance_km, 0) + " km · " + a.duration_min + " min" : (wo.state === "unknown" ? "wird berechnet …" : "–");
+    const all = ((a.fuels || {})[fuel] || []).filter((s) => !pend || s.detour_km <= detour + 1e-9);
+    const shown = all.filter((s) => !q || [s.name, s.brand, s.address, s.city].join(" ").toLowerCase().includes(q))
+      .slice().sort((x, y) => (x.price == null) - (y.price == null) || (x.price || 0) - (y.price || 0) || x.detour_km - y.detour_km);
+    E.lW.textContent = all.length + " Tankstellen" + (names[fuel] ? " · " + names[fuel] : "");
+    const best = shown.find((s) => s.price != null && s.open);
+    const home = (homePriced || []).filter((s) => s.open)[0];
+    if (best) {
+      const diff = home ? Math.round((home.price - best.price) * 1000) / 10 : null;
+      const vs = diff == null ? "" : diff > 0 ? " – <b>" + this._fmt(diff, 1) + " Cent</b> billiger als im Umkreis" : diff < 0 ? " – im Umkreis " + this._fmt(-diff, 1) + " Cent billiger" : " – gleich wie im Umkreis";
+      E.wTip.innerHTML = "Tipp: <b>" + this._esc(best.name) + "</b> um " + this._eur(best.price) + ", nach " + this._fmt(best.route_km, 0) + " km, " + this._fmt(best.detour_km, 1) + " km Umweg" + vs;
+      E.wTip.onclick = () => this._route(best.lat, best.lon);
+    }
+    E.wTip.classList.toggle("hide", !best);
+    const rows = shown.slice(0, C.max_commute);
+    const sig = JSON.stringify([rows, C.brand_logos]);
+    if (E.wrows._sig === sig) return;
+    E.wrows._sig = sig;
+    E.wrows.innerHTML = !rows.length ? `<div class="empty">${wo.state === "unknown" ? "Strecke wird berechnet …" : "Keine Tankstelle mit höchstens " + this._fmt(detour, 1) + " km Umweg."}</div>`
+      : rows.map((s) => {
+        const col = SA_BRAND[s.brand] || "#546e7a";
+        const txt = SA_DARK_TEXT.has(s.brand) ? "#222" : "#fff";
+        const logo = this._logo(s.brand);
+        const meta = ["nach " + this._fmt(s.route_km, 0) + " km", s.open ? null : "geschlossen"].filter(Boolean).join(" · ");
+        return `<div class="row${s === best || s.alarm ? " hit" : ""}${s.open ? "" : " closed"}" data-lat="${Number(s.lat)}" data-lon="${Number(s.lon)}" title="Route planen">
+          <div class="rtop">
+            ${logo ? `<span class="logo" title="${this._esc(s.brand)}"><img src="${this._esc(logo)}" alt="${this._esc(s.brand)}" loading="lazy" referrerpolicy="no-referrer"></span>` : ""}
+            <span class="st${logo ? " alt" : ""}" style="background:${col};color:${txt}">${this._esc(s.brand || this._short(s.name))}</span>
+            <div class="nm"><b>${this._esc(s.name)}</b><em>${this._esc(meta)}</em></div>
+            ${s.alarm ? '<ha-icon class="bell" icon="mdi:bell-ring"></ha-icon>' : ""}
+            <div class="pr">${s.price != null ? `<b>${this._eur(s.price)}</b>` : '<b class="na">kein Preis</b>'}<em>${this._fmt(s.detour_km, 1)} km Umweg</em></div>
+          </div>
+        </div>`;
+      }).join("");
+    Array.from(E.wrows.children).forEach((r) => r.dataset.lat && r.addEventListener("click", () => this._route(parseFloat(r.dataset.lat), parseFloat(r.dataset.lon))));
+    E.wrows.querySelectorAll(".logo img").forEach((img) => this._onFail(img, () => img.parentElement.classList.add("fail")));
   }
   _logo(brand) {
     const C = this._cfg;
@@ -608,6 +683,8 @@ class SpritAlarmCard extends HTMLElement {
     }
     E.more.textContent = shown.length > rows.length ? "… und " + (shown.length - rows.length) + " weitere in der Seitenleiste SpritAlarm"
       : all.length && priced.length < all.length ? "E-Control meldet nur die Preise der günstigsten Tankstellen." : "";
+
+    this._renderCommute(fuel, names, q, priced);
 
     // charging rows
     E.secC.classList.toggle("hide", !co);

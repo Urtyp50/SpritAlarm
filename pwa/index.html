@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- Station names and addresses come from OpenStreetMap, which anyone can edit: only own scripts may run,
      and the page may only talk to the services it needs. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self' https://api.e-control.at https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self' https://api.e-control.at https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SpritAlarm</title>
 <meta name="description" content="Die günstigsten Tankstellen und E-Ladestationen in deiner Nähe in Österreich, mit Preis-Alarm.">
@@ -63,6 +63,7 @@
   <div class="bar">
     <button id="loc" type="button">📍 Standort</button>
     <button id="place" type="button" title="Ort oder Adresse suchen">🔎 Ort</button>
+    <button id="commute" type="button" title="Pendelstrecke festlegen">🚗 Strecke</button>
     <span class="upd" id="updated"></span>
   </div>
   <div id="status"></div>
@@ -70,7 +71,7 @@
   <footer>
     Preise ohne Gewähr. Spritpreise: <a href="https://www.e-control.at/spritpreisrechner" rel="noopener">Spritpreisrechner der E-Control</a>;
     laut Gesetz werden nur die günstigsten Tankstellen mit Preis veröffentlicht.
-    Dein Standort, dein Umkreis und deine Alarme bleiben in diesem Browser; E-Control und OpenStreetMap bekommen nur eine gerundete Position.
+    Dein Standort, deine Pendelstrecke und deine Alarme bleiben in diesem Browser; E-Control und OpenStreetMap bekommen nur gerundete Positionen.
     Kartendaten und Ladestationen © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap-Mitwirkende</a> ·
     <a href="https://github.com/Urtyp50/SpritAlarm" rel="noopener">SpritAlarm auf GitHub</a> · <span id="version"></span>
   </footer>

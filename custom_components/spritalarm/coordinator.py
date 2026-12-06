@@ -22,6 +22,9 @@ from .const import (
     CHARGING_FALLBACK_RADIUS_KM,
     CHARGING_MAX_AGE,
     CONF_CHARGING,
+    CONF_COMMUTE_DETOUR,
+    CONF_COMMUTE_FROM,
+    CONF_COMMUTE_TO,
     CONF_FAVORITE_BRANDS,
     CONF_FUEL_TYPES,
     CONF_MIN_POWER_KW,
@@ -34,6 +37,7 @@ from .const import (
     EVENT_PRICE_ALARM,
     FUEL_NAMES,
     REQUEST_TIMEOUT,
+    ROUTE_MAX_AGE,
     STORAGE_KEY,
     STORAGE_VERSION,
     UPDATE_INTERVAL,
@@ -41,11 +45,14 @@ from .const import (
     limit_key,
 )
 from .models import ChargingStation, FuelStation, matches_brand
-from .sources import charging, econtrol, osm
+from .sources import charging, commute, econtrol, osm
 
 _LOGGER = logging.getLogger(__name__)
 
 CHARGING = "charging"
+COMMUTE = "commute"
+# E-Control is asked for this many points of the route at the same time
+COMMUTE_PARALLEL = 4
 
 
 @dataclass
@@ -59,6 +66,8 @@ class SpritData:
     # fuel type -> id of the station that triggers the price alarm
     alarms: dict[str, int] = field(default_factory=dict)
     home_address: str | None = None
+    # commuter mode: {'from', 'to', 'distance_km', 'duration_min', 'fuels': {fuel: [stations by route order]}}
+    commute: dict | None = None
 
 
 class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
@@ -91,6 +100,30 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
     def radius_km(self) -> float | None:
         value = self.opts.get(CONF_RADIUS_KM)
         return float(value) if value else None
+
+    @property
+    def commute_from(self) -> str:
+        return str(self.opts.get(CONF_COMMUTE_FROM) or "").strip()
+
+    @property
+    def commute_to(self) -> str:
+        return str(self.opts.get(CONF_COMMUTE_TO) or "").strip()
+
+    @property
+    def commute_enabled(self) -> bool:
+        return bool(self.commute_from and self.commute_to)
+
+    @property
+    def commute_detour_km(self) -> float:
+        value = self.opts.get(CONF_COMMUTE_DETOUR)
+        return float(value) if value not in (None, "") else commute.DEFAULT_MAX_DETOUR_KM
+
+    def commute_stations(self, fuel: str, data: SpritData | None = None) -> list[FuelStation]:
+        """Stations of the commute within the maximum detour, by route order."""
+        data = data or self.data
+        if not data or not data.commute:
+            return []
+        return commute.within_detour(data.commute["fuels"].get(fuel, []), self.commute_detour_km)
 
     @property
     def charging_enabled(self) -> bool:
@@ -140,6 +173,8 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         jobs: dict[str, Any] = {fuel: self._fetch_fuel(fuel) for fuel in self.fuel_types}
         if self.charging_enabled:
             jobs[CHARGING] = self._fetch_charging()
+        if self.commute_enabled:
+            jobs[COMMUTE] = self._fetch_commute()
         jobs["address"] = self._home_address()
 
         results = await asyncio.gather(*jobs.values(), return_exceptions=True)
@@ -157,8 +192,12 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
                         data.charging_source = self.data.charging_source
                     elif name in self.data.fuels:
                         data.fuels[name] = self.data.fuels[name]
+                    elif name == COMMUTE:
+                        data.commute = self.data.commute
             elif name == CHARGING:
                 data.charging, data.charging_source = result
+            elif name == COMMUTE:
+                data.commute = result
             else:
                 data.fuels[name] = result
 
@@ -197,6 +236,56 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         raw = await self._get_json(econtrol.URL, econtrol.params(lat, lon, fuel))
         stations = econtrol.parse(raw, fuel, lat, lon, self.brand_names)
         return econtrol.within(stations, self.radius_km)
+
+    async def _fetch_commute(self) -> dict:
+        """Stations along the commute for every fuel type (see sources/commute.py)."""
+        start = await self._geocode(self.commute_from)
+        end = await self._geocode(self.commute_to)
+        route = await self._route(start, end)
+        samples = commute.sample_points(route["points"])
+        limit = asyncio.Semaphore(COMMUTE_PARALLEL)
+
+        async def around(fuel: str, lat: float, lon: float) -> list[FuelStation]:
+            async with limit:
+                raw = await self._get_json(econtrol.URL, econtrol.params(lat, lon, fuel))
+            return econtrol.parse(raw, fuel, lat, lon, self.brand_names)
+
+        fuels: dict[str, list[FuelStation]] = {}
+        for fuel in self.fuel_types:
+            batches = await asyncio.gather(*(around(fuel, lat, lon) for lat, lon in samples))
+            fuels[fuel] = commute.merge(route["points"], list(batches))
+        return {
+            "from": start[2],
+            "to": end[2],
+            "distance_km": route["distance_km"],
+            "duration_min": route["duration_min"],
+            "fuels": fuels,
+        }
+
+    async def _geocode(self, text: str) -> tuple[float, float, str]:
+        """An address typed in the options, looked up once (OpenStreetMap Nominatim)."""
+        cache = self._cache.setdefault("geocode", {})
+        if text in cache:
+            return tuple(cache[text])  # type: ignore[return-value]
+        hit = commute.parse_search(await self._get_json(commute.SEARCH_URL, commute.search_params(text)))
+        if hit is None:
+            raise UpdateFailed(f"Adresse nicht gefunden: {text}")
+        cache[text] = list(hit)
+        return hit
+
+    async def _route(self, start: tuple, end: tuple) -> dict:
+        """Route of the commute, kept for a week (it only changes with the addresses)."""
+        key = f"{start[0]:.3f},{start[1]:.3f};{end[0]:.3f},{end[1]:.3f}"
+        cached = self._cache.get("route") or {}
+        if cached.get("key") == key and (
+            dt_util.utcnow() - dt_util.parse_datetime(cached["fetched"]) < ROUTE_MAX_AGE
+        ):
+            return cached["route"]
+        route = commute.parse_route(await self._get_json(commute.route_url(start, end), commute.ROUTE_PARAMS))
+        if route is None:
+            raise UpdateFailed("Keine Route zwischen Start und Ziel gefunden")
+        self._cache["route"] = {"key": key, "fetched": dt_util.utcnow().isoformat(), "route": route}
+        return route
 
     async def _fetch_charging(self) -> tuple[list[ChargingStation], str]:
         lat, lon = self.home
@@ -289,7 +378,7 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         new: list[tuple[str, FuelStation]] = []
         for fuel in self.fuel_types:
             limit = self.limit(fuel)
-            best = self.alarm_candidate(data.fuels.get(fuel, []))
+            best = self.alarm_candidate(data.fuels.get(fuel, []) + self.commute_stations(fuel, data))
             if not limit or best is None or best.price is None or best.price > limit + 1e-9:
                 if fuel not in data.errors:
                     state.pop(fuel, None)
@@ -342,6 +431,9 @@ def _eur(value: float | None) -> str:
 
 def _line(fuel: str, s: FuelStation, limit: float | None) -> str:
     where = ", ".join(x for x in (s.address, s.city) if x)
-    dist = f" · {s.distance_km:.1f} km".replace(".", ",") if s.distance_km is not None else ""
+    if s.route_km is not None:  # commuter mode
+        dist = f" · auf der Strecke nach {s.route_km:.0f} km, Umweg {s.detour_km:.1f} km".replace(".", ",")
+    else:
+        dist = f" · {s.distance_km:.1f} km".replace(".", ",") if s.distance_km is not None else ""
     lim = f" (Alarm unter {_eur(limit)})" if limit else ""
     return f"• {FUEL_NAMES[fuel]} {_eur(s.price)}: {s.name}, {where}{dist}{lim}"

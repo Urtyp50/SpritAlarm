@@ -15,6 +15,9 @@ const OVERPASS = [
   "https://overpass.kumi.systems/api/interpreter",
 ];   // only without the nightly file (data/charging-at.json)
 const NOMINATIM = "https://nominatim.openstreetmap.org";
+// Commuter mode (same as sources/commute.py of the integration)
+const ROUTING = "https://routing.openstreetmap.de/routed-car/route/v1/driving";
+const STEP_KM = 5, MAX_SAMPLES = 30, KEEP_OFFSET_KM = 2.5, ROUTE_MAX_AGE = 7 * 864e5;
 const FUEL_NAMES = { DIE: "Diesel", SUP: "Super 95", GAS: "CNG" };
 const BRANDS = ["OMV", "Avanti", "BP", "Shell", "Eni", "JET", "Turmöl", "Genol", "Avia", "IQ", "SOCAR", "Diskont"];
 const FAST_KW = 50;
@@ -29,6 +32,8 @@ const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 const defaults = {
   home: null, useLocation: true, manualHome: false, radius: 10, limits: {}, favorites: [],
   filter: "", fuel: "Diesel", alarmState: {}, fuels: null, updated: null, errors: {}, charging: null,
+  // commuter mode: {from: {text, lat, lon, name}, to: {...}, detour: km}; route and stations in commuteData
+  commute: null, commuteData: null,
 };
 function load() {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(STORE_KEY) || "{}") }; } catch (e) { return { ...defaults }; }
@@ -64,8 +69,8 @@ async function fetchWithin(url, options, ms) {
 
 // ------------------------------------------------------------- fuel prices
 // E-Control answers with the stations around a point; by law only the cheapest come with a price.
-async function fetchFuel(fuel) {
-  const p = new URLSearchParams({ latitude: S.home.lat.toFixed(3), longitude: S.home.lon.toFixed(3), fuelType: fuel, includeClosed: "true" });
+async function fetchFuel(fuel, at = S.home) {
+  const p = new URLSearchParams({ latitude: at.lat.toFixed(3), longitude: at.lon.toFixed(3), fuelType: fuel, includeClosed: "true" });
   const resp = await fetchWithin(`${ECONTROL}?${p}`, { headers: { Accept: "application/json" } }, 20e3);
   if (!resp.ok) throw new Error(`E-Control ${resp.status}`);
   const data = await resp.json();
@@ -80,7 +85,7 @@ async function fetchFuel(fuel) {
       address: String(loc.address || "").trim(), city: [loc.postalCode, String(loc.city || "").trim()].filter(Boolean).join(" "),
       lat: round(loc.latitude, 6), lon: round(loc.longitude, 6),
       open: !!raw.open, price: price != null ? Number(price) : null,
-      distance_km: round(km(S.home.lat, S.home.lon, loc.latitude, loc.longitude), 2),
+      distance_km: round(km(at.lat, at.lon, loc.latitude, loc.longitude), 2),
     });
   }
   return out;
@@ -93,7 +98,7 @@ const cheapest = (list) => sortStations(list).find((s) => s.price != null && s.o
 async function loadFuels() {
   if (!S.home) return;
   const fuels = Object.keys(FUEL_NAMES);
-  const results = await Promise.allSettled(fuels.map(fetchFuel));
+  const results = await Promise.allSettled(fuels.map((f) => fetchFuel(f)));
   const next = {}, errors = {};
   results.forEach((r, i) => {
     const f = fuels[i];
@@ -257,13 +262,17 @@ async function locate(force) {
   }
   return false;
 }
-// A town or address typed by hand (Austria only)
+// An address typed by hand, searched in Austria only (OpenStreetMap Nominatim)
+async function geocode(q) {
+  const p = new URLSearchParams({ format: "jsonv2", q: q.trim(), countrycodes: "at", limit: 1, addressdetails: 1, "accept-language": "de" });
+  return ((await (await fetchWithin(`${NOMINATIM}/search?${p}`, {}, 8e3)).json()) || [])[0] || null;
+}
+// A town or address typed by hand as start point
 async function searchPlace() {
   const q = prompt("Ort oder Adresse in Österreich:", S.home && S.manualHome ? S.home.town || "" : "");
   if (!q || !q.trim()) return;
-  const p = new URLSearchParams({ format: "jsonv2", q: q.trim(), countrycodes: "at", limit: 1, addressdetails: 1, "accept-language": "de" });
   try {
-    const hit = ((await (await fetchWithin(`${NOMINATIM}/search?${p}`, {}, 8e3)).json()) || [])[0];
+    const hit = await geocode(q);
     if (!hit) { status(`„${q.trim()}“ nicht gefunden.`); return; }
     const a = hit.address || {};
     const town = a.city || a.town || a.village || a.municipality || q.trim();
@@ -274,6 +283,116 @@ async function searchPlace() {
   } catch (e) { status("Ortssuche gerade nicht möglich."); }
 }
 
+// ------------------------------------------------------------- commuter mode
+// Route from the OSRM server of FOSSGIS, E-Control every 5 km along it, each station with
+// its km along the way and the detour there and back. Start and destination go out rounded.
+async function setCommute() {
+  const c = S.commute || {};
+  const from = prompt("Pendelstrecke – Start (z. B. „Linz, Hauptplatz“).\nLeer lassen = Pendler-Modus aus.", c.from ? c.from.text : (S.home ? S.home.address : ""));
+  if (from === null) return;
+  if (!from.trim()) { S.commute = null; S.commuteData = null; save(); CARD_RESET(); render(); return; }
+  const to = prompt("Pendelstrecke – Ziel (z. B. „Steyr, Werkstraße 1“):", c.to ? c.to.text : "");
+  if (!to || !to.trim()) return;
+  status("Strecke wird gesucht …");
+  try {
+    const [a, b] = await Promise.all([geocode(from), geocode(to)]);
+    if (!a || !b) { status(`„${(!a ? from : to).trim()}“ nicht gefunden.`); return; }
+    // "Stadtplatz, Steyr": street and town, the town last (the card shows "Linz → Steyr")
+    const place = (hit) => {
+      const ad = hit.address || {}, street = ad.road || ad.pedestrian || ad.square || ad.hamlet;
+      const town = ad.city || ad.town || ad.village || ad.municipality;
+      return { lat: Number(hit.lat), lon: Number(hit.lon), name: town ? [street, town].filter(Boolean).join(", ") : hit.display_name.split(", ").slice(0, 3).join(", ") };
+    };
+    S.commute = { from: { text: from.trim(), ...place(a) }, to: { text: to.trim(), ...place(b) }, detour: (S.commute && S.commute.detour) ?? 2 };
+    S.commuteData = null;
+    save();
+    CARD_RESET();
+    render();
+    await loadCommute();
+    status("");
+    render();
+  } catch (e) { status("Strecke gerade nicht abrufbar."); }
+}
+
+function routeKm(points) { let t = 0; for (let i = 1; i < points.length; i++) t += km(...points[i - 1], ...points[i]); return t; }
+function samplePoints(points) {
+  const step = Math.max(STEP_KM, routeKm(points) / (MAX_SAMPLES - 1));
+  const out = [points[0]];
+  let acc = 0, next = step;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], d = km(...a, ...b);
+    while (d > 0 && acc + d >= next) { const t = (next - acc) / d; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); next += step; }
+    acc += d;
+  }
+  if (km(...out[out.length - 1], ...points[points.length - 1]) > 0.5) out.push(points[points.length - 1]);
+  const seen = new Set();
+  return out.map(([la, lo]) => [round(la, 3), round(lo, 3)]).filter((p) => !seen.has(p.join()) && seen.add(p.join()));
+}
+// [km from the route, km along the route]
+function locateOnRoute(points, lat, lon) {
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180), ky = 110.57;
+  let best = Infinity, along = 0, acc = 0;
+  for (let i = 1; i < points.length; i++) {
+    const ax = (points[i - 1][1] - lon) * kx, ay = (points[i - 1][0] - lat) * ky;
+    const bx = (points[i][1] - lon) * kx, by = (points[i][0] - lat) * ky;
+    const dx = bx - ax, dy = by - ay, seg2 = dx * dx + dy * dy;
+    const t = seg2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / seg2)) : 0;
+    const d = Math.hypot(ax + dx * t, ay + dy * t), seg = Math.sqrt(seg2);
+    if (d < best) { best = d; along = acc + seg * t; }
+    acc += seg;
+  }
+  return [best, along];
+}
+async function loadRoute() {
+  const c = S.commute;
+  const key = [c.from.lat, c.from.lon, c.to.lat, c.to.lon].map((v) => v.toFixed(3)).join(",");
+  const d = S.commuteData;
+  if (d && d.key === key && d.route && Date.now() - d.routeTime < ROUTE_MAX_AGE) return d.route;
+  const url = `${ROUTING}/${c.from.lon.toFixed(3)},${c.from.lat.toFixed(3)};${c.to.lon.toFixed(3)},${c.to.lat.toFixed(3)}?overview=full&geometries=geojson&steps=false`;
+  const data = await (await fetchWithin(url, {}, 20e3)).json();
+  if (data.code !== "Ok" || !data.routes || !data.routes.length) throw new Error("Keine Route gefunden");
+  const r = data.routes[0], points = [];
+  for (const [lon, lat] of r.geometry.coordinates) {
+    const p = [round(lat, 5), round(lon, 5)];
+    if (!points.length || km(...points[points.length - 1], ...p) >= 0.05) points.push(p);
+  }
+  const route = { points, distance_km: round(r.distance / 1000, 1), duration_min: Math.round(r.duration / 60) };
+  S.commuteData = { key, route, routeTime: Date.now(), fuels: d && d.key === key ? d.fuels : null };
+  return route;
+}
+async function loadCommute() {
+  if (!S.commute) return;
+  try {
+    const route = await loadRoute();
+    const samples = samplePoints(route.points);
+    const fuels = ["DIE", "SUP"].concat(within((S.fuels || {}).GAS || []).length ? ["GAS"] : []);
+    const out = {};
+    for (const f of fuels) {
+      const batches = [];
+      for (let i = 0; i < samples.length; i += 4) {   // four at a time, to go easy on E-Control
+        batches.push(...await Promise.all(samples.slice(i, i + 4).map(([lat, lon]) => fetchFuel(f, { lat, lon }).catch(() => []))));
+      }
+      const byId = new Map();
+      for (const s of batches.flat()) {
+        const have = byId.get(s.id);
+        if (!have) byId.set(s.id, s); else if (have.price == null && s.price != null) have.price = s.price;
+      }
+      out[f] = [...byId.values()].map((s) => {
+        const [offset, along] = locateOnRoute(route.points, s.lat, s.lon);
+        return { ...s, route_km: round(along, 1), detour_km: round(2 * offset, 1), distance_km: null, offset };
+      }).filter((s) => s.offset <= KEEP_OFFSET_KM).map(({ offset, ...s }) => s).sort((a, b) => a.route_km - b.route_km);
+    }
+    if (!Object.values(out).some((l) => l.length) && S.commuteData.fuels) throw new Error("E-Control gerade nicht erreichbar");
+    S.commuteData.fuels = out;
+    delete S.errors.commute;
+  } catch (e) {
+    S.errors = { ...S.errors, commute: `Pendelstrecke: ${e.name === "AbortError" ? "keine Antwort" : e.message}` };
+  }
+  save();
+}
+const commuteStations = (f) => (S.commute && S.commuteData && S.commuteData.fuels ? S.commuteData.fuels[f] || [] : [])
+  .filter((s) => s.detour_km <= (S.commute.detour ?? 2) + 1e-9);
+
 // ---------------------------------------------------------------- price alarm
 function alarmCandidate(list) {
   return cheapest(S.favorites.length ? list.filter(isFavorite) : list);
@@ -283,7 +402,7 @@ function checkAlarms() {
   const alarms = {}, fresh = [];
   for (const f of Object.keys(FUEL_NAMES)) {
     const limit = S.limits[f] || 0;
-    const best = alarmCandidate(within((S.fuels || {})[f] || []));
+    const best = alarmCandidate(within((S.fuels || {})[f] || []).concat(commuteStations(f)));
     if (!limit || !best || best.price > limit + 1e-9) { if (!S.errors[f]) delete S.alarmState[f]; continue; }
     alarms[f] = best.id;
     const last = S.alarmState[f];
@@ -297,7 +416,9 @@ async function announce(fresh) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   const [f0, s0] = fresh[0];
   const title = fresh.length === 1 ? `⛽ ${FUEL_NAMES[f0]} um ${eur(s0.price)}` : `⛽ ${fresh.length} Preis-Alarme`;
-  const body = fresh.map(([f, s]) => `${FUEL_NAMES[f]} ${eur(s.price)}: ${s.name}, ${[s.address, s.city].filter(Boolean).join(", ")} · ${s.distance_km.toFixed(1).replace(".", ",")} km`).join("\n");
+  const where = (s) => (s.route_km != null ? `auf der Strecke nach ${Math.round(s.route_km)} km, Umweg ${s.detour_km.toFixed(1).replace(".", ",")} km`
+    : `${s.distance_km.toFixed(1).replace(".", ",")} km`);
+  const body = fresh.map(([f, s]) => `${FUEL_NAMES[f]} ${eur(s.price)}: ${s.name}, ${[s.address, s.city].filter(Boolean).join(", ")} · ${where(s)}`).join("\n");
   try {
     const reg = await navigator.serviceWorker.ready;
     await reg.showNotification(title, { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "spritalarm" });
@@ -353,6 +474,27 @@ function buildHass() {
       cheapest_price_station: priced[0] ? priced[0].name : null, stations: charging,
     }));
   }
+  if (S.commute) {
+    const d = S.commuteData || {}, r = d.route || {};
+    const on = Object.fromEntries(fuels.map((f) => [f, commuteStations(f)]));
+    const homeBest = (f) => cheapest(inRadius[f]);
+    const best = (l) => l.filter((s) => s.price != null && s.open).sort((a, b) => a.price - b.price || a.detour_km - b.detour_km)[0] || null;
+    list.push(entity("sensor.spritalarm_tankstellen_auf_der_pendelstrecke", "commute", d.fuels ? new Set(Object.values(on).flat().map((s) => s.id)).size : null, {
+      from: S.commute.from.name, to: S.commute.to.name, distance_km: r.distance_km ?? null, duration_min: r.duration_min ?? null,
+      max_detour_km: S.commute.detour ?? 2,
+      best: Object.fromEntries(fuels.filter((f) => best(on[f])).map((f) => [f, best(on[f]).id])),
+      fuels: Object.fromEntries(fuels.map((f) => [f, on[f].map((s) => ({ ...s, brand: brandOf(s.name), favorite: isFavorite(s), alarm: alarms[f] === s.id }))])),
+    }));
+    for (const f of fuels) {
+      const b = best(on[f]), h = homeBest(f);
+      list.push(entity(`sensor.spritalarm_bester_preis_unterwegs_${slug(FUEL_NAMES[f])}`, "commute_best_price", b ? b.price : null, {
+        fuel: f, fuel_name: FUEL_NAMES[f],
+        ...(b ? { station: b.name, route_km: b.route_km, detour_km: b.detour_km, latitude: b.lat, longitude: b.lon,
+                  saving_cent: h ? round((h.price - b.price) * 100, 1) : null } : {}),
+      }));
+    }
+    list.push(entity("number.spritalarm_umweg_pendelstrecke", "commute_detour", S.commute.detour ?? 2, {}));
+  }
   list.push(entity("text.spritalarm_filter", "filter", S.filter, {}));
   const options = fuels.map((f) => FUEL_NAMES[f]);
   if (!options.includes(S.fuel)) S.fuel = options[0];
@@ -383,6 +525,8 @@ async function callService(domain, service, data) {
   else if (domain === "number" && id === "number.spritalarm_umkreis") {
     S.radius = Math.max(0, Math.round(Number(data.value) || 0));
     if (!S.home) { status("Für den Umkreis zuerst einen Standort wählen."); }
+  } else if (domain === "number" && id === "number.spritalarm_umweg_pendelstrecke") {
+    S.commute = { ...S.commute, detour: Math.max(0, Math.min(5, Number(data.value) || 0)) };
   } else if (domain === "number") {
     const fuel = HASS.states[id].attributes.fuel;
     S.limits = { ...S.limits, [fuel]: Number(data.value) || 0 };
@@ -400,6 +544,8 @@ async function callService(domain, service, data) {
 // ----------------------------------------------------------------- rendering
 let HASS = null;
 let CARD = null;
+// the card looks its entities up only once: after switching the commuter mode on or off it must look again
+function CARD_RESET() { if (CARD) CARD._ids = false; }
 function status(text) { $("status").textContent = text || ""; }
 function render() {
   HASS = buildHass();
@@ -416,6 +562,9 @@ function render() {
   $("loc").classList.toggle("on", !!(S.home && !S.manualHome));
   $("place").classList.toggle("on", !!(S.home && S.manualHome));
   $("loc").title = S.home ? `Startpunkt: ${S.home.address}` : "Aktuellen Standort verwenden";
+  $("commute").textContent = S.commute ? `🚗 ${S.commute.to.name.split(", ").slice(-1)[0]}` : "🚗 Strecke";
+  $("commute").classList.toggle("on", !!S.commute);
+  $("commute").title = S.commute ? `Pendelstrecke: ${S.commute.from.text} → ${S.commute.to.text}` : "Pendelstrecke festlegen: Tankstellen auf dem Weg";
 }
 
 let busy = null;
@@ -427,6 +576,7 @@ async function refresh() {
     render();            // prices at once ...
     await loadCharging(); // ... charging stations follow
     render();
+    if (S.commute) { await loadCommute(); render(); }   // ... and the stations on the way
   })();
   try { await busy; } finally { busy = null; }
 }
@@ -451,6 +601,7 @@ function listen() {
     askNotifications();
   });
   $("place").addEventListener("click", searchPlace);
+  $("commute").addEventListener("click", setCommute);
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible") return;
     const moved = await locate();

@@ -47,6 +47,9 @@ class FuelStation:
     brand: str | None = None
     opening_hours: list[dict] = field(default_factory=list)
     payment: dict = field(default_factory=dict)
+    # commuter mode: km along the route and the detour there and back
+    route_km: float | None = None
+    detour_km: float | None = None
 
     def as_dict(self) -> dict:
         return asdict(self)

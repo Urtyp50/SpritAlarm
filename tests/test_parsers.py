@@ -146,3 +146,62 @@ def test_published_charging_file():
     assert stations[0].fast and stations[0].price_kwh == 0.59 and stations[0].connectors[0].count == 2
     assert stations[1].connectors[0].power_kw is None and stations[1].max_power_kw is None
     assert charging.parse_published({}, *HOME, 5) == [] and charging.parse_published(None, *HOME, 5) == []
+
+
+# ------------------------------------------------------------------ commuter mode
+from spritalarm.models import FuelStation  # noqa: E402
+from spritalarm.sources import commute  # noqa: E402
+
+LINZ, STEYR = (48.306, 14.286), (48.039, 14.419)
+
+
+def _route():
+    return commute.parse_route(_load("osrm_linz_steyr.json"))
+
+
+def _station(id_, lat, lon, price=None, open_=True):
+    return FuelStation(id=id_, fuel="DIE", name=f"S{id_}", address="", postal_code="", city="",
+                       lat=lat, lon=lon, open=open_, price=price)
+
+
+def test_route_parse_and_url():
+    r = _route()
+    assert r["distance_km"] == 44.7 and r["duration_min"] == 41
+    assert abs(r["points"][0][0] - LINZ[0]) < 0.01 and abs(r["points"][-1][0] - STEYR[0]) < 0.01
+    assert 100 < len(r["points"]) < 1286  # thinned
+    url = commute.route_url((48.30612, 14.28593), (48.03912, 14.41876))
+    assert "14.286,48.306;14.419,48.039" in url  # lon,lat and rounded to ~100 m
+    assert commute.parse_route({"code": "NoRoute", "routes": []}) is None
+
+
+def test_samples_every_5_km():
+    pts = commute.sample_points(_route()["points"])
+    assert 9 <= len(pts) <= 12  # 44.7 km
+    assert all(len(str(v).split(".")[1]) <= 3 for p in pts for v in p)  # rounded
+
+
+def test_locate_and_merge():
+    points = _route()["points"]
+    on_route = points[len(points) // 2]
+    offset, along = commute.locate(points, *on_route)
+    assert offset < 0.05 and 10 < along < 35
+    far = _station(3, 48.2, 14.0)  # far away from the road
+    a = _station(1, on_route[0], on_route[1] + 0.005)  # ~0.37 km beside the road
+    a_priced = _station(1, a.lat, a.lon, price=1.867)
+    b = _station(2, *points[-1], price=1.929)
+    merged = commute.merge(points, [[a, far], [a_priced, b]])
+    assert [s.id for s in merged] == [1, 2]  # by route order, far one dropped
+    assert merged[0].price == 1.867  # price from the other sample point wins
+    assert 0.6 <= merged[0].detour_km <= 0.9 and merged[1].detour_km == 0.0
+    assert merged[0].distance_km is None
+    assert commute.best(merged).id == 1
+    assert [s.id for s in commute.within_detour(merged, 0.5)] == [2]
+
+
+def test_search_parse():
+    assert commute.parse_search([{"lat": "48.3", "lon": "14.29", "display_name": "Hauptplatz, Innere Stadt, Linz, Oberösterreich"}]) == (
+        48.3, 14.29, "Hauptplatz, Innere Stadt, Linz")
+    assert commute.parse_search([{"lat": "48.04", "lon": "14.42", "display_name": "Stadtplatz, Steyr, Oberösterreich, 4400, Österreich",
+                                  "address": {"road": "Stadtplatz", "town": "Steyr", "state": "Oberösterreich"}}])[2] == "Stadtplatz, Steyr"
+    assert commute.parse_search([]) is None and commute.parse_search(None) is None
+    assert commute.search_params(" Linz ")["q"] == "Linz" and commute.search_params("x")["countrycodes"] == "at"

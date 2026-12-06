@@ -4,7 +4,8 @@
       "single_instance_allowed": "SpritAlarm is already set up."
     },
     "error": {
-      "nothing_selected": "Choose at least one fuel type or the charging stations."
+      "nothing_selected": "Choose at least one fuel type or the charging stations.",
+      "commute_incomplete": "Enter both start and destination for the commuter mode, or leave both empty."
     },
     "step": {
       "user": {
@@ -20,21 +21,28 @@
           "notify_entity": "Notify entity (empty = HA notification)",
           "charging": "Show EV charging stations",
           "min_power_kw": "Charging stations from power",
-          "ocm_api_key": "Open Charge Map API key (optional)"
+          "ocm_api_key": "Open Charge Map API key (optional)",
+          "commute_from": "Commute: start",
+          "commute_to": "Commute: destination",
+          "commute_detour_km": "Commute: maximum detour"
         },
         "data_description": {
           "radius_km": "Only stations within this distance of the home location set in Home Assistant. 0 = all that E-Control returns. The position is sent to E-Control and OpenStreetMap rounded to about 100 m.",
           "limit_DIE": "e.g. 1.55 €/l. 0 or empty = no alarm.",
           "favorite_brands": "e.g. OMV, Turmöl, JET. These stations are highlighted and the price alarm only covers them. Empty = all stations.",
           "min_power_kw": "e.g. 50 for fast chargers only. 0 = all.",
-          "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices)."
+          "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices).",
+          "commute_from": "Commuter mode: e.g. \"Linz, Hauptplatz\". With start and destination, SpritAlarm also recommends stations along the way. Both empty = off.",
+          "commute_to": "e.g. \"Steyr, Werkstraße 1\". The address goes to OpenStreetMap, the route to the OSRM server of FOSSGIS (rounded to about 100 m).",
+          "commute_detour_km": "Stations on the way may cost at most this detour (there and back), e.g. 2 km."
         }
       }
     }
   },
   "options": {
     "error": {
-      "nothing_selected": "Choose at least one fuel type or the charging stations."
+      "nothing_selected": "Choose at least one fuel type or the charging stations.",
+      "commute_incomplete": "Enter both start and destination for the commuter mode, or leave both empty."
     },
     "step": {
       "init": {
@@ -49,14 +57,20 @@
           "notify_entity": "Notify entity (empty = HA notification)",
           "charging": "Show EV charging stations",
           "min_power_kw": "Charging stations from power",
-          "ocm_api_key": "Open Charge Map API key (optional)"
+          "ocm_api_key": "Open Charge Map API key (optional)",
+          "commute_from": "Commute: start",
+          "commute_to": "Commute: destination",
+          "commute_detour_km": "Commute: maximum detour"
         },
         "data_description": {
           "radius_km": "Only stations within this distance of the home location set in Home Assistant. 0 = all that E-Control returns. The position is sent to E-Control and OpenStreetMap rounded to about 100 m.",
           "limit_DIE": "e.g. 1.55 €/l. 0 or empty = no alarm.",
           "favorite_brands": "e.g. OMV, Turmöl, JET. These stations are highlighted and the price alarm only covers them. Empty = all stations.",
           "min_power_kw": "e.g. 50 for fast chargers only. 0 = all.",
-          "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices)."
+          "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices).",
+          "commute_from": "Commuter mode: e.g. \"Linz, Hauptplatz\". With start and destination, SpritAlarm also recommends stations along the way. Both empty = off.",
+          "commute_to": "e.g. \"Steyr, Werkstraße 1\". The address goes to OpenStreetMap, the route to the OSRM server of FOSSGIS (rounded to about 100 m).",
+          "commute_detour_km": "Stations on the way may cost at most this detour (there and back), e.g. 2 km."
         }
       }
     }
@@ -71,6 +85,12 @@
       },
       "charging": {
         "name": "Charging stations"
+      },
+      "commute": {
+        "name": "Commute stations"
+      },
+      "commute_best_price": {
+        "name": "Best price on the way {fuel}"
       }
     },
     "number": {
@@ -79,6 +99,9 @@
       },
       "limit": {
         "name": "Alarm below {fuel} price"
+      },
+      "commute_detour": {
+        "name": "Commute detour"
       }
     },
     "select": {
