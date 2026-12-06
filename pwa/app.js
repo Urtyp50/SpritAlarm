@@ -143,11 +143,15 @@ function chargePrice(text) {
 }
 const count = (v) => { const m = /^\d+/.exec(String(v || "")); return m ? Number(m[0]) : null; };
 
+// Stations within the radius, nearest first. First from the nightly file next to the app
+// (all of Austria, built by GitHub Actions: nothing about the position leaves the phone),
+// only without it live from Overpass. A failure keeps the stations loaded before.
 async function loadCharging() {
   if (!S.home) return;
   const radius = S.radius || CHARGING_FALLBACK_KM;
   const key = `${S.home.lat.toFixed(3)},${S.home.lon.toFixed(3)},${radius}`;
   if (S.charging && S.charging.key === key && Date.now() - S.charging.time < DAY) return;
+  if (await loadChargingFile(key, radius)) return;
   const lat = round(S.home.lat, 2), lon = round(S.home.lon, 2);
   const dlat = (radius + 2) / 111.32, dlon = (radius + 2) / (111.32 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1));
   const bbox = [lat - dlat, lon - dlon, lat + dlat, lon + dlon].map((v) => v.toFixed(4)).join(",");
@@ -188,6 +192,31 @@ async function loadCharging() {
     } catch (e) { why = e.name === "AbortError" ? "keine Antwort" : e.message; /* next mirror */ }
   }
   S.errors = { ...S.errors, charging: `OpenStreetMap gerade nicht erreichbar (${why})` };
+  save();
+}
+
+async function loadChargingFile(key, radius) {
+  let data;
+  try {
+    const resp = await fetchWithin("data/charging-at.json", {}, 20e3);
+    if (!resp.ok) return false;
+    data = await resp.json();
+  } catch (e) { return false; }
+  const stations = [];
+  for (const s of data.stations || []) {
+    const d = km(S.home.lat, S.home.lon, s.lat, s.lon);
+    if (d > radius) continue;
+    stations.push({
+      operator: null, address: null, max_power_kw: null, points: null, opening_hours: null, fee: null,
+      price_kwh: null, price_min: null, ...s, connectors: (s.connectors || []).map((c) => ({ power_kw: null, count: 1, ...c })),
+      distance_km: round(d, 2), source: "openstreetmap", fast: !!(s.max_power_kw && s.max_power_kw >= FAST_KW),
+    });
+  }
+  stations.sort((a, b) => a.distance_km - b.distance_km);
+  S.charging = { key, time: Date.now(), stations, updated: data.updated };
+  delete S.errors.charging;
+  save();
+  return true;
 }
 
 // ------------------------------------------------------------------ location

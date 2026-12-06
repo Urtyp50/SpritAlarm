@@ -216,7 +216,9 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
                 )
                 stations = charging.parse_ocm(raw, lat, lon, radius)
             else:
-                stations = charging.parse_overpass(await self._overpass(lat, lon, radius), lat, lon, radius)
+                stations = await self._published_charging(lat, lon, radius)
+                if stations is None:
+                    stations = charging.parse_overpass(await self._overpass(lat, lon, radius), lat, lon, radius)
             self._cache[CHARGING] = {
                 "key": key,
                 "fetched": dt_util.utcnow().isoformat(),
@@ -225,6 +227,17 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         if self.min_power_kw:
             stations = [s for s in stations if (s.max_power_kw or 0) >= self.min_power_kw]
         return stations, source
+
+    async def _published_charging(self, lat: float, lon: float, radius: float) -> list[ChargingStation] | None:
+        """Stations from the nightly file of the web app; None when it cannot be loaded."""
+        try:
+            data = await self._get_json(charging.PUBLISHED_URL, {})
+            if not isinstance(data, dict) or not data.get("stations"):
+                return None
+            return charging.parse_published(data, lat, lon, radius)
+        except (aiohttp.ClientError, TimeoutError, ValueError, UpdateFailed) as err:
+            _LOGGER.debug("SpritAlarm: published charging stations not available: %s", err)
+            return None
 
     async def _overpass(self, lat: float, lon: float, radius: float) -> dict:
         query = charging.overpass_query(lat, lon, radius)

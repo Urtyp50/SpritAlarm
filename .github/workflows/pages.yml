@@ -9,6 +9,10 @@ on:
       - "custom_components/spritalarm/frontend/spritalarm-card.js"
       - "custom_components/spritalarm/manifest.json"
       - ".github/workflows/pages.yml"
+      - "custom_components/spritalarm/sources/charging.py"
+  # every night: fresh charging stations from OpenStreetMap
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -33,11 +37,16 @@ jobs:
         run: |
           mkdir _site
           cp -r pwa/. _site/
+          rm _site/build_charging.py
           cp custom_components/spritalarm/frontend/spritalarm-card.js _site/
           VERSION="$(python3 -c "import json;print(json.load(open('custom_components/spritalarm/manifest.json'))['version'])")"
           # new cache name on every deploy, so installed apps fetch the new files
           sed -i "s/__VERSION__/${VERSION}-${GITHUB_SHA::7}/" _site/sw.js
           sed -i "s/data-version=\"dev\"/data-version=\"${VERSION}\"/" _site/index.html
+
+      - name: Ladestationen Österreich (OpenStreetMap)
+        run: python3 pwa/build_charging.py _site/data/charging-at.json
+        timeout-minutes: 20
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
