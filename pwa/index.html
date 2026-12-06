@@ -2,17 +2,21 @@
 <html lang="de" data-version="dev">
 <head>
 <meta charset="utf-8">
+<!-- Station names and addresses come from OpenStreetMap, which anyone can edit: only own scripts may run,
+     and the page may only talk to the services it needs. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self' https://api.e-control.at https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.kumi.systems; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SpritAlarm</title>
 <meta name="description" content="Die günstigsten Tankstellen und E-Ladestationen in deiner Nähe in Österreich, mit Preis-Alarm.">
 <meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SpritAlarm">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" integrity="sha384-HphS8cQyN+eYiJ5PMbzShG6qZdRtvHPVLPkYb8JwMkmNgaIxrFVDhQe3jIbq3EZ2" crossorigin="anonymous">
 <style>
   :root {
     --primary-text-color:#e1e1e1; --secondary-text-color:#9b9b9b; --divider-color:rgba(225,225,225,.12);
@@ -51,26 +55,7 @@
   #ptr.spin i { animation:ptr-spin .8s linear infinite; }
   @keyframes ptr-spin { to { transform:rotate(360deg); } }
 </style>
-<script>
-  // Small stand-ins for the Home Assistant elements the card uses
-  customElements.define("ha-icon", class extends HTMLElement {
-    static get observedAttributes() { return ["icon"]; }
-    connectedCallback() { this.r(); }
-    attributeChangedCallback() { this.r(); }
-    r() { const n = (this.getAttribute("icon") || "").replace("mdi:", "").replace(/[^a-z0-9-]/g, ""); this.innerHTML = `<i class="mdi mdi-${n}"></i>`; }
-  });
-  customElements.define("ha-card", class extends HTMLElement {});
-  // the card draws in a shadow root: give it the icon font too
-  const attach = Element.prototype.attachShadow;
-  Element.prototype.attachShadow = function (options) {
-    const root = attach.call(this, options);
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css";
-    setTimeout(() => root.prepend(link), 0);
-    return root;
-  };
-</script>
+<script src="ha-stubs.js"></script>
 <script src="spritalarm-card.js"></script>
 </head>
 <body>

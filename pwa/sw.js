@@ -1,7 +1,7 @@
 /* SpritAlarm service worker: the app opens offline with the last loaded prices. */
 const VERSION = "spritalarm-__VERSION__";  // set by the Pages workflow
 const SHELL = [
-  "./", "index.html", "app.js", "spritalarm-card.js", "manifest.webmanifest",
+  "./", "index.html", "ha-stubs.js", "app.js", "spritalarm-card.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];
 

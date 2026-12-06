@@ -15,8 +15,7 @@ from ..models import ChargingStation, Connector, distance_km
 OVERPASS_URLS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",  # only when the first two are busy
-)
+)  # only without the nightly file (PUBLISHED_URL), which needs no position
 # All charging stations in Austria from OpenStreetMap, rebuilt every night by the web app's
 # GitHub workflow (pwa/build_charging.py). Asking for it sends no position at all.
 PUBLISHED_URL = "https://urtyp50.github.io/SpritAlarm/data/charging-at.json"
