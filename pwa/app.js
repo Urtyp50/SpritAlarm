@@ -13,8 +13,7 @@ const ECONTROL = "https://api.e-control.at/sprit/1.0/search/gas-stations/by-addr
 const OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
-  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",   // only when the first two are busy
-];
+];   // only without the nightly file (data/charging-at.json)
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 const FUEL_NAMES = { DIE: "Diesel", SUP: "Super 95", GAS: "CNG" };
 const BRANDS = ["OMV", "Avanti", "BP", "Shell", "Eni", "JET", "Turmöl", "Genol", "Avia", "IQ", "SOCAR", "Diskont"];
