@@ -12,8 +12,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Version aus dem Tag (v0.2.0 -> 0.2.0) in manifest.json schreiben
+      - name: Version setzen
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 - "$VERSION" <<'PY'
+          import json, sys
+          path = "custom_components/spritalarm/manifest.json"
+          with open(path, encoding="utf-8") as f:
+              manifest = json.load(f)
+          manifest["version"] = sys.argv[1]
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+
+      # HACS zählt Downloads nur über diesen Release-Anhang (siehe hacs.json)
+      - name: ZIP bauen
+        run: |
+          cd custom_components/spritalarm
+          zip -r "$GITHUB_WORKSPACE/spritalarm.zip" . -x '*__pycache__*' '*.pyc'
+
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           name: SpritAlarm ${{ github.ref_name }}
           make_latest: true
+          files: spritalarm.zip
           body: Integration für Home Assistant. Installieren oder aktualisieren über HACS bzw. den Marketplace.
