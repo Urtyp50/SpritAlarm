@@ -55,6 +55,20 @@ Optionen: `title`, `subtitle`, `map: false` (ohne Karte), `max_rows` (Tankstelle
 
 Die Logos der Tankstellenmarken lädt der Browser direkt von der Website der jeweiligen Marke. Lädt ein Logo nicht, erscheint stattdessen das farbige Marken-Kürzel.
 
+## Web-App (ohne Home Assistant)
+
+SpritAlarm gibt es auch als Web-App fürs Handy: **https://urtyp50.github.io/SpritAlarm/**
+
+Sie zeigt dieselbe Karte wie in Home Assistant, holt die Preise aber direkt von der E-Control und die Ladestationen von OpenStreetMap. Home Assistant ist dafür nicht nötig.
+
+- **Installieren**: im Browser öffnen, dann *Zum Home-Bildschirm hinzufügen* (iPhone: Teilen-Menü in Safari, Android: ⋮ in Chrome)
+- **Startpunkt**: 📍 nimmt den aktuellen Standort, 🔎 sucht einen Ort oder eine Adresse
+- **Preis-Alarm**: Grenze pro Spritsorte mit − / +, die Benachrichtigung kommt, solange die App geöffnet oder im Hintergrund aktiv ist
+- **Aktualisieren**: automatisch alle 15 Minuten und beim Öffnen, oder oben nach unten ziehen
+- Standort, Umkreis und Alarme bleiben im Browser. E-Control und OpenStreetMap bekommen nur eine gerundete Position.
+
+Der Code liegt in [`pwa/`](pwa). Bei jedem Push auf `main` veröffentlicht der Workflow *Web-App (GitHub Pages)* die Seite zusammen mit `spritalarm-card.js` aus der Integration.
+
 ## Einstellungen
 
 | Option | Bedeutung |

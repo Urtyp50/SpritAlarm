@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de" data-version="dev">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpritAlarm</title>
+<meta name="description" content="Die günstigsten Tankstellen und E-Ladestationen in deiner Nähe in Österreich, mit Preis-Alarm.">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SpritAlarm">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" crossorigin="anonymous">
+<style>
+  :root {
+    --primary-text-color:#e1e1e1; --secondary-text-color:#9b9b9b; --divider-color:rgba(225,225,225,.12);
+    --secondary-background-color:#282828; --card-background-color:#1c1c1c; --page:#111111;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --primary-text-color:#212121; --secondary-text-color:#727272; --divider-color:rgba(0,0,0,.12);
+            --secondary-background-color:#f2f2f2; --card-background-color:#ffffff; --page:#fafafa; color-scheme: light; }
+  }
+  html, body { margin:0; background:var(--page); color:var(--primary-text-color);
+               font-family:Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+         padding:calc(8px + env(safe-area-inset-top)) 12px 8px; background:var(--page); }
+  .bar select, .bar button { font:inherit; font-size:.85rem; color:var(--primary-text-color); background:var(--secondary-background-color);
+         border:1px solid var(--divider-color); border-radius:10px; padding:6px 10px; }
+  .bar button { cursor:pointer; }
+  .bar .upd { margin-left:auto; font-size:.75rem; color:var(--secondary-text-color); }
+  #status { padding:0 14px; font-size:.78rem; color:#ef6c00; }
+  #status:empty { display:none; }
+  main { max-width:520px; margin:0 auto; padding:0 8px calc(16px + env(safe-area-inset-bottom)); }
+  ha-card { display:block; background:var(--card-background-color); border-radius:14px; border:1px solid var(--divider-color); overflow:hidden; }
+  ha-icon { display:inline-flex; align-items:center; justify-content:center; width:var(--mdc-icon-size,24px); height:var(--mdc-icon-size,24px); }
+  ha-icon i { font-size:var(--mdc-icon-size,24px); line-height:1; }
+  footer { max-width:520px; margin:12px auto 24px; padding:0 16px; font-size:.72rem; color:var(--secondary-text-color); line-height:1.5; }
+  footer a { color:inherit; }
+  /* pull to refresh: the browser's own gesture would reload the whole page */
+  html, body { overscroll-behavior-y:contain; }
+  #ptr { position:fixed; left:50%; top:calc(8px + env(safe-area-inset-top)); z-index:10; width:40px; height:40px;
+         display:flex; align-items:center; justify-content:center; border-radius:50%; opacity:0; pointer-events:none;
+         transform:translate(-50%, -48px); background:var(--card-background-color); color:var(--secondary-text-color);
+         border:1px solid var(--divider-color); box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  #ptr i { font-size:24px; line-height:1; }
+  #ptr.ready, #ptr.spin { color:#e65100; }
+  .bar button.on { border-color:#e65100; }
+  #ptr.spin i { animation:ptr-spin .8s linear infinite; }
+  @keyframes ptr-spin { to { transform:rotate(360deg); } }
+</style>
+<script>
+  // Small stand-ins for the Home Assistant elements the card uses
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes() { return ["icon"]; }
+    connectedCallback() { this.r(); }
+    attributeChangedCallback() { this.r(); }
+    r() { const n = (this.getAttribute("icon") || "").replace("mdi:", "").replace(/[^a-z0-9-]/g, ""); this.innerHTML = `<i class="mdi mdi-${n}"></i>`; }
+  });
+  customElements.define("ha-card", class extends HTMLElement {});
+  // the card draws in a shadow root: give it the icon font too
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function (options) {
+    const root = attach.call(this, options);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css";
+    setTimeout(() => root.prepend(link), 0);
+    return root;
+  };
+</script>
+<script src="spritalarm-card.js"></script>
+</head>
+<body>
+  <div id="ptr" aria-hidden="true"><i class="mdi mdi-refresh"></i></div>
+  <div class="bar">
+    <button id="loc" type="button">📍 Standort</button>
+    <button id="place" type="button" title="Ort oder Adresse suchen">🔎 Ort</button>
+    <span class="upd" id="updated"></span>
+  </div>
+  <div id="status"></div>
+  <main id="card"></main>
+  <footer>
+    Preise ohne Gewähr. Spritpreise: <a href="https://www.e-control.at/spritpreisrechner" rel="noopener">Spritpreisrechner der E-Control</a>;
+    laut Gesetz werden nur die günstigsten Tankstellen mit Preis veröffentlicht.
+    Dein Standort, dein Umkreis und deine Alarme bleiben in diesem Browser; E-Control und OpenStreetMap bekommen nur eine gerundete Position.
+    Kartendaten und Ladestationen © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap-Mitwirkende</a> ·
+    <a href="https://github.com/Urtyp50/SpritAlarm" rel="noopener">SpritAlarm auf GitHub</a> · <span id="version"></span>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
