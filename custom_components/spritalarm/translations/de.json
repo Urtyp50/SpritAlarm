@@ -4,7 +4,8 @@
       "single_instance_allowed": "SpritAlarm ist bereits eingerichtet."
     },
     "error": {
-      "nothing_selected": "Wähle mindestens eine Spritsorte oder die Ladestationen."
+      "nothing_selected": "Wähle mindestens eine Spritsorte oder die Ladestationen.",
+      "commute_incomplete": "Für den Pendler-Modus Start und Ziel eintragen oder beide leer lassen."
     },
     "step": {
       "user": {
@@ -20,21 +21,28 @@
           "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
           "charging": "E-Ladestationen anzeigen",
           "min_power_kw": "Ladestationen ab Leistung",
-          "ocm_api_key": "Open-Charge-Map-API-Key (optional)"
+          "ocm_api_key": "Open-Charge-Map-API-Key (optional)",
+          "commute_from": "Pendelstrecke: Start",
+          "commute_to": "Pendelstrecke: Ziel",
+          "commute_detour_km": "Pendelstrecke: maximaler Umweg"
         },
         "data_description": {
           "radius_km": "Nur Tankstellen und Ladestationen in diesem Umkreis um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position wird auf ca. 100 m gerundet an E-Control und OpenStreetMap geschickt.",
           "limit_DIE": "z. B. 1,55 €/l. 0 oder leer = kein Alarm.",
           "favorite_brands": "z. B. OMV, Turmöl, JET. Diese Tankstellen werden hervorgehoben, und der Preis-Alarm gilt dann nur für sie. Leer = alle Tankstellen.",
           "min_power_kw": "z. B. 50 für nur Schnelllader. 0 = alle.",
-          "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen)."
+          "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen).",
+          "commute_from": "Pendler-Modus: z. B. „Linz, Hauptplatz“. Mit Start und Ziel empfiehlt SpritAlarm auch Tankstellen auf dem Weg. Beide leer = aus.",
+          "commute_to": "z. B. „Steyr, Werkstraße 1“. Die Adresse geht an OpenStreetMap, die Route an den OSRM-Server der FOSSGIS (auf ca. 100 m gerundet).",
+          "commute_detour_km": "Tankstellen auf dem Weg dürfen höchstens so viel Umweg kosten (hin und zurück), z. B. 2 km."
         }
       }
     }
   },
   "options": {
     "error": {
-      "nothing_selected": "Wähle mindestens eine Spritsorte oder die Ladestationen."
+      "nothing_selected": "Wähle mindestens eine Spritsorte oder die Ladestationen.",
+      "commute_incomplete": "Für den Pendler-Modus Start und Ziel eintragen oder beide leer lassen."
     },
     "step": {
       "init": {
@@ -49,14 +57,20 @@
           "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
           "charging": "E-Ladestationen anzeigen",
           "min_power_kw": "Ladestationen ab Leistung",
-          "ocm_api_key": "Open-Charge-Map-API-Key (optional)"
+          "ocm_api_key": "Open-Charge-Map-API-Key (optional)",
+          "commute_from": "Pendelstrecke: Start",
+          "commute_to": "Pendelstrecke: Ziel",
+          "commute_detour_km": "Pendelstrecke: maximaler Umweg"
         },
         "data_description": {
           "radius_km": "Nur Tankstellen und Ladestationen in diesem Umkreis um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position wird auf ca. 100 m gerundet an E-Control und OpenStreetMap geschickt.",
           "limit_DIE": "z. B. 1,55 €/l. 0 oder leer = kein Alarm.",
           "favorite_brands": "z. B. OMV, Turmöl, JET. Diese Tankstellen werden hervorgehoben, und der Preis-Alarm gilt dann nur für sie. Leer = alle Tankstellen.",
           "min_power_kw": "z. B. 50 für nur Schnelllader. 0 = alle.",
-          "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen)."
+          "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen).",
+          "commute_from": "Pendler-Modus: z. B. „Linz, Hauptplatz“. Mit Start und Ziel empfiehlt SpritAlarm auch Tankstellen auf dem Weg. Beide leer = aus.",
+          "commute_to": "z. B. „Steyr, Werkstraße 1“. Die Adresse geht an OpenStreetMap, die Route an den OSRM-Server der FOSSGIS (auf ca. 100 m gerundet).",
+          "commute_detour_km": "Tankstellen auf dem Weg dürfen höchstens so viel Umweg kosten (hin und zurück), z. B. 2 km."
         }
       }
     }
@@ -71,6 +85,12 @@
       },
       "charging": {
         "name": "Ladestationen"
+      },
+      "commute": {
+        "name": "Tankstellen auf der Pendelstrecke"
+      },
+      "commute_best_price": {
+        "name": "Bester Preis unterwegs {fuel}"
       }
     },
     "number": {
@@ -79,6 +99,9 @@
       },
       "limit": {
         "name": "Alarm unter {fuel}-Preis"
+      },
+      "commute_detour": {
+        "name": "Umweg Pendelstrecke"
       }
     },
     "select": {

@@ -13,6 +13,10 @@ CONF_NOTIFY_ENTITY = "notify_entity"
 CONF_CHARGING = "charging"
 CONF_MIN_POWER_KW = "min_power_kw"
 CONF_OCM_API_KEY = "ocm_api_key"
+# Commuter mode: start and destination as addresses, maximum detour in km
+CONF_COMMUTE_FROM = "commute_from"
+CONF_COMMUTE_TO = "commute_to"
+CONF_COMMUTE_DETOUR = "commute_detour_km"
 # Price alarm per fuel type, e.g. "limit_DIE": 1.55 (€/l, 0 or empty = off)
 CONF_LIMIT_PREFIX = "limit_"
 
@@ -34,6 +38,8 @@ UPDATE_INTERVAL = timedelta(minutes=15)
 REQUEST_TIMEOUT = 30
 # Charging stations change rarely: ask once a day.
 CHARGING_MAX_AGE = timedelta(days=1)
+# The route of the commute changes only with the addresses: ask again once a week.
+ROUTE_MAX_AGE = timedelta(days=7)
 # Without a radius, charging stations are still searched in this circle.
 CHARGING_FALLBACK_RADIUS_KM = 5
 FAST_CHARGER_KW = 50

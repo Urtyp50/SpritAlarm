@@ -12,6 +12,9 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_CHARGING,
+    CONF_COMMUTE_DETOUR,
+    CONF_COMMUTE_FROM,
+    CONF_COMMUTE_TO,
     CONF_FAVORITE_BRANDS,
     CONF_FUEL_TYPES,
     CONF_MIN_POWER_KW,
@@ -59,6 +62,13 @@ def _schema(values: dict[str, Any]) -> vol.Schema:
             vol.Optional(CONF_NOTIFY_ENTITY, **default(CONF_NOTIFY_ENTITY)): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="notify")
             ),
+            vol.Optional(CONF_COMMUTE_FROM, **default(CONF_COMMUTE_FROM)): selector.TextSelector(),
+            vol.Optional(CONF_COMMUTE_TO, **default(CONF_COMMUTE_TO)): selector.TextSelector(),
+            vol.Optional(CONF_COMMUTE_DETOUR, **default(CONF_COMMUTE_DETOUR, 2)): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=5, step=0.5, unit_of_measurement="km", mode=selector.NumberSelectorMode.BOX
+                )
+            ),
             vol.Optional(CONF_CHARGING, default=values.get(CONF_CHARGING, DEFAULT_CHARGING)): selector.BooleanSelector(),
             vol.Optional(CONF_MIN_POWER_KW, **default(CONF_MIN_POWER_KW)): selector.NumberSelector(
                 selector.NumberSelectorConfig(
@@ -76,6 +86,8 @@ def _validate(user_input: dict[str, Any]) -> dict[str, str]:
     errors: dict[str, str] = {}
     if not user_input.get(CONF_FUEL_TYPES) and not user_input.get(CONF_CHARGING):
         errors[CONF_FUEL_TYPES] = "nothing_selected"
+    if bool(str(user_input.get(CONF_COMMUTE_FROM) or "").strip()) != bool(str(user_input.get(CONF_COMMUTE_TO) or "").strip()):
+        errors[CONF_COMMUTE_TO if user_input.get(CONF_COMMUTE_FROM) else CONF_COMMUTE_FROM] = "commute_incomplete"
     return errors
 
 

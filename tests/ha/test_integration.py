@@ -132,3 +132,66 @@ async def test_websocket(hass: HomeAssistant, steyr, mock_sources, hass_ws_clien
     assert result["configured"] and result["fuel_names"] == {"DIE": "Diesel", "GAS": "CNG"}
     assert result["fuels"]["DIE"][0]["alarm"] is True
     assert result["charging"] and result["charging_source"] == "openstreetmap"
+
+
+# ------------------------------------------------------------------ commuter mode
+import re  # noqa: E402
+
+from custom_components.spritalarm.sources import commute  # noqa: E402
+
+COMMUTE = {**OPTIONS, "commute_from": "Linz, Hauptplatz", "commute_to": "Steyr, Stadtplatz", "commute_detour_km": 2}
+
+
+@pytest.fixture
+def mock_commute(mock_sources):
+    m = mock_sources
+    m.get(re.compile(r"nominatim\.openstreetmap\.org/search.*q=Linz"), text=json.dumps(
+        [{"lat": "48.306", "lon": "14.286", "display_name": "Hauptplatz, Innere Stadt, Linz, Oberösterreich"}]))
+    m.get(re.compile(r"nominatim\.openstreetmap\.org/search.*q=Steyr"), text=json.dumps(
+        [{"lat": "48.039", "lon": "14.419", "display_name": "Stadtplatz, Steyr, Oberösterreich"}]))
+    m.get(re.compile(r"routing\.openstreetmap\.de/routed-car/route/v1/driving/14\.286,48\.306;14\.419,48\.039"),
+          text=(FIXTURES / "osrm_linz_steyr.json").read_text())
+    # every point along the route: the Steyr answer (stations near the destination)
+    m.get(re.compile(r"by-address\?.*fuelType=DIE"), text=(FIXTURES / "econtrol_die.json").read_text())
+    m.get(re.compile(r"by-address\?.*fuelType=GAS"), text=(FIXTURES / "econtrol_gas.json").read_text())
+    return m
+
+
+async def test_commute(hass: HomeAssistant, steyr, mock_commute) -> None:
+    entry = await _setup(hass, COMMUTE)
+    c = entry.runtime_data
+    assert not c.data.errors, c.data.errors
+    info = c.data.commute
+    assert info["from"] == "Hauptplatz, Innere Stadt, Linz" and info["distance_km"] == 44.7
+    die = c.commute_stations("DIE")
+    assert die and all(s.detour_km <= 2 and s.route_km is not None for s in die)
+    assert [s.route_km for s in die] == sorted(s.route_km for s in die)
+
+    sensor = next(s for s in hass.states.async_all("sensor") if s.attributes.get("max_detour_km") is not None)
+    assert int(sensor.state) >= 1 and sensor.attributes["to"] == "Stadtplatz, Steyr, Oberösterreich"
+    assert sensor.attributes["fuels"]["DIE"][0]["route_km"] is not None
+    best = next(s for s in hass.states.async_all("sensor")
+                if s.attributes.get("fuel") == "DIE" and "route_km" in s.attributes)
+    assert float(best.state) == commute.best(die).price and best.attributes["saving_cent"] is not None
+
+    # smaller detour: filtered at once, nothing downloaded again
+    calls = mock_commute.call_count
+    detour = next(s.entity_id for s in hass.states.async_all("number") if s.attributes.get("unit_of_measurement") == "km"
+                  and s.state == "2.0")
+    await hass.services.async_call("number", "set_value", {"entity_id": detour, "value": 0}, blocking=True)
+    await hass.async_block_till_done()
+    assert mock_commute.call_count == calls
+    assert all(s.detour_km == 0 for s in c.commute_stations("DIE"))
+
+    # second update: addresses and route come from the cache
+    geo_route = [u for _, u, *_ in mock_commute.mock_calls if "nominatim.openstreetmap.org/search" in str(u) or "routing" in str(u)]
+    await c.async_refresh()
+    await hass.async_block_till_done()
+    again = [u for _, u, *_ in mock_commute.mock_calls if "nominatim.openstreetmap.org/search" in str(u) or "routing" in str(u)]
+    assert len(again) == len(geo_route) == 3
+
+
+async def test_commute_needs_both_addresses(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result2 = await hass.config_entries.flow.async_configure(result["flow_id"], {**OPTIONS, "commute_from": "Linz"})
+    assert result2["errors"] == {"commute_to": "commute_incomplete"}

@@ -55,6 +55,16 @@ Optionen: `title`, `subtitle`, `map: false` (ohne Karte), `max_rows` (Tankstelle
 
 Die Logos der Tankstellenmarken lädt der Browser direkt von der Website der jeweiligen Marke. Lädt ein Logo nicht, erscheint stattdessen das farbige Marken-Kürzel.
 
+## Pendler-Modus
+
+Für alle, die unterwegs tanken: Trag eine **Pendelstrecke** ein, z. B. *Linz, Hauptplatz → Steyr, Werkstraße*, und SpritAlarm empfiehlt Tankstellen **auf dem Weg**. Jede Tankstelle zeigt, nach wie vielen Kilometern sie kommt und wie viel Umweg sie kostet (hin und zurück).
+
+- **Empfehlung**: die günstigste offene Tankstelle mit höchstens *X km* Umweg (Standard 2 km, mit − / + in 0,5-km-Schritten änderbar), dazu die Ersparnis in Cent gegenüber der günstigsten Tankstelle im Umkreis zuhause.
+- **Preis-Alarm** zählt auch die Tankstellen auf der Strecke: Die Benachrichtigung sagt dann z. B. „auf der Strecke nach 18 km, Umweg 0,6 km“.
+- **Integration**: Einstellungen → Geräte & Dienste → SpritAlarm → Konfigurieren → *Pendelstrecke: Start* und *Ziel*. Dazu kommen `sensor.spritalarm_tankstellen_auf_der_pendelstrecke`, `sensor.spritalarm_bester_preis_unterwegs_diesel` usw. (mit `route_km`, `detour_km`, `saving_cent`) und `number.spritalarm_umweg_pendelstrecke`. Die Seitenleiste bekommt den Reiter **🚗 Unterwegs**, die Karte den Abschnitt **Auf dem Weg**.
+- **Web-App**: oben auf **🚗 Strecke** tippen und Start und Ziel eingeben. Leer lassen schaltet den Modus wieder aus.
+- **So funktioniert es**: Die Adressen sucht OpenStreetMap (Nominatim), die Route berechnet der [OSRM-Server der FOSSGIS](https://routing.openstreetmap.de) einmal pro Woche. Entlang der Route fragt SpritAlarm alle 5 km die E-Control ab. Start und Ziel gehen nur auf ca. 100 m gerundet hinaus.
+
 ## Web-App (ohne Home Assistant)
 
 SpritAlarm gibt es auch als Web-App fürs Handy: **https://urtyp50.github.io/SpritAlarm/**

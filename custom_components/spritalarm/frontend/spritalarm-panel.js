@@ -158,7 +158,10 @@ class SpritAlarmPanel extends HTMLElement {
             <span class="label">${esc(this._data.fuel_names[s.fuel] || s.fuel)}</span>
             ${hasPrice ? `<span class="now">${euro(s.price)}</span><span class="unit">pro Liter</span>` : `<span class="na">kein Preis gemeldet</span>`}
           </div>
-          <div class="pl">${[km(s.distance_km), this._today(s.opening_hours)].filter(Boolean).join(" · ")}</div>
+          <div class="pl">${[
+            s.route_km != null ? `nach ${num(s.route_km, 0)} km · ${num(s.detour_km, 1)} km Umweg` : km(s.distance_km),
+            this._today(s.opening_hours),
+          ].filter(Boolean).join(" · ")}</div>
           ${pay ? `<div class="cond">Zahlung: ${pay}</div>` : ""}
           <div class="foot">
             <span>${hasPrice ? "" : "E-Control meldet nur die günstigsten"}</span>
@@ -194,6 +197,43 @@ class SpritAlarmPanel extends HTMLElement {
           </div>
         </div>
       </article>`;
+  }
+
+  // Commuter mode: stations along the route, cheapest first
+  _commuteTab(data) {
+    const c = data.commute;
+    const fuel = this._fuel();
+    const names = data.fuel_names || {};
+    const needle = this._state.q.trim().toLowerCase();
+    const all = c.fuels?.[fuel] || [];
+    const list = all
+      .filter((s) => !needle || `${s.name} ${s.brand ?? ""} ${s.address} ${s.city}`.toLowerCase().includes(needle))
+      .sort((a, b) => (a.price == null) - (b.price == null) || (a.price || 0) - (b.price || 0) || a.detour_km - b.detour_km);
+    const best = list.find((s) => s.price != null && s.open);
+    const home = (data.fuels?.[fuel] || []).filter((s) => s.price != null && s.open).sort((a, b) => a.price - b.price)[0];
+    const saving = best && home ? Math.round((home.price - best.price) * 1000) / 10 : null;
+    return `
+      <section class="stats">
+        <div><span class="n">${best ? euro(best.price) : "–"}</span><span>billigster ${esc(names[fuel] || "")} unterwegs${best ? ` · ${esc(best.name)}, nach ${num(best.route_km, 0)} km` : ""}</span></div>
+        <div><span class="n">${saving == null ? "–" : `${num(saving, 1)} ct`}</span><span>${saving == null || saving >= 0 ? "billiger als im Umkreis zuhause" : "teurer als im Umkreis zuhause"}</span></div>
+        <div><span class="n">${c.distance_km != null ? `${num(c.distance_km, 0)} km` : "–"}</span><span>${esc(c.from || "?")} → ${esc(c.to || "?")}${c.duration_min ? ` · ${c.duration_min} min` : ""}</span></div>
+        <div><span class="n">${all.length}</span><span>Tankstellen mit höchstens ${num(c.max_detour_km, 1)} km Umweg</span></div>
+      </section>
+      <section class="filters">
+        <div class="chips">
+          ${Object.entries(names)
+            .map(([k, v]) => `<button data-fuel="${esc(k)}" class="${fuel === k ? "on" : ""}">${esc(v)}</button>`)
+            .join("")}
+        </div>
+        <input id="q" type="search" placeholder="Marke, Name oder Ort suchen…" value="${esc(this._state.q)}">
+      </section>
+      <div class="hint">
+        Route: OpenStreetMap (FOSSGIS) · Umweg = hin und zurück von der Strecke · Umweg ändern mit der Entität „Umweg Pendelstrecke“
+        oder unter Einstellungen → Geräte & Dienste → SpritAlarm → Konfigurieren
+      </div>
+      <section class="grid">
+        ${list.length ? list.map((s) => this._fuelCard(s)).join("") : `<div class="empty">${c.distance_km == null ? "Strecke wird berechnet …" : "Keine Tankstelle auf der Strecke."}</div>`}
+      </section>`;
   }
 
   _fuelTab(data) {
@@ -322,10 +362,11 @@ class SpritAlarmPanel extends HTMLElement {
             ? `
           <nav class="tabs">
             <button data-tab="fuel" class="${tab === "fuel" ? "on" : ""}">⛽ Tanken</button>
+            ${data.commute ? `<button data-tab="commute" class="${tab === "commute" ? "on" : ""}">🚗 Unterwegs</button>` : ""}
             <button data-tab="charge" class="${tab === "charge" ? "on" : ""}">⚡ Laden</button>
             ${data.start_address ? `<span class="start">📍 ${esc(data.start_address)}</span>` : ""}
           </nav>
-          ${tab === "charge" ? this._chargeTab(data) : this._fuelTab(data)}
+          ${tab === "charge" ? this._chargeTab(data) : tab === "commute" && data.commute ? this._commuteTab(data) : this._fuelTab(data)}
           <footer>Spritpreise: E-Control Spritpreisrechner. Ladestationen und Karte: © OpenStreetMap-Mitwirkende${
             data.charging_source === "openchargemap" ? ", Open Charge Map" : ""
           }. Angaben ohne Gewähr.</footer>`

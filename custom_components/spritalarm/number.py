@@ -1,4 +1,4 @@
-"""Radius around home and the price alarm per fuel type, as editable numbers."""
+"""Radius around home, the price alarm per fuel type and the commute detour, as editable numbers."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SpritAlarmConfigEntry
-from .const import CONF_RADIUS_KM, FUEL_NAMES, limit_key
+from .const import CONF_COMMUTE_DETOUR, CONF_RADIUS_KM, FUEL_NAMES, limit_key
 from .coordinator import SpritAlarmCoordinator
 from .entity import SpritAlarmEntity
 
@@ -19,9 +19,11 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        [RadiusNumber(coordinator, "radius")] + [PriceLimit(coordinator, fuel) for fuel in coordinator.fuel_types]
-    )
+    entities: list[NumberEntity] = [RadiusNumber(coordinator, "radius")]
+    entities += [PriceLimit(coordinator, fuel) for fuel in coordinator.fuel_types]
+    if coordinator.commute_enabled:
+        entities.append(CommuteDetour(coordinator, "commute_detour"))
+    async_add_entities(entities)
 
 
 class RadiusNumber(SpritAlarmEntity, NumberEntity):
@@ -80,4 +82,26 @@ class PriceLimit(SpritAlarmEntity, NumberEntity):
         self.hass.config_entries.async_update_entry(
             entry, options={**entry.options, limit_key(self.fuel): round(value, 3)}
         )
+        self.async_write_ha_state()
+
+
+class CommuteDetour(SpritAlarmEntity, NumberEntity):
+    """Commuter mode: stations on the way may cost at most this detour (there and back)."""
+
+    _attr_icon = "mdi:map-marker-path"
+    _attr_translation_key = "commute_detour"
+    _attr_native_min_value = 0
+    _attr_native_max_value = 5
+    _attr_native_step = 0.5
+    _attr_native_unit_of_measurement = UnitOfLength.KILOMETERS
+    _attr_mode = NumberMode.BOX
+
+    @property
+    def native_value(self) -> float:
+        return self.coordinator.commute_detour_km
+
+    async def async_set_native_value(self, value: float) -> None:
+        entry = self.coordinator.config_entry
+        # No reload: stations up to 5 km detour are already fetched, only the filter changes.
+        self.hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_COMMUTE_DETOUR: value})
         self.async_write_ha_state()

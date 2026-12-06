@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 import homeassistant.helpers.config_validation as cv
 
 from .const import (
+    CONF_COMMUTE_DETOUR,
     CONF_FAVORITE_BRANDS,
     CONF_LIMIT_PREFIX,
     CONF_NOTIFY_ENTITY,
@@ -71,11 +72,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: SpritAlarmConfigEntry) 
 
 
 def _reload_relevant(coordinator: SpritAlarmCoordinator) -> tuple:
-    """Everything except the alarm rules (limits, favourites, notifier) needs a reload (new fetch)."""
+    """Everything except the alarm rules (limits, favourites, notifier, detour) needs a reload (new fetch)."""
     opts = {
         k: v
         for k, v in coordinator.opts.items()
-        if k not in (CONF_FAVORITE_BRANDS, CONF_NOTIFY_ENTITY) and not k.startswith(CONF_LIMIT_PREFIX)
+        if k not in (CONF_FAVORITE_BRANDS, CONF_NOTIFY_ENTITY, CONF_COMMUTE_DETOUR) and not k.startswith(CONF_LIMIT_PREFIX)
     }
     return (sorted(opts.items(), key=str), coordinator.brand_names)
 
@@ -150,5 +151,27 @@ def ws_data(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
             "charging_enabled": coordinator.charging_enabled,
             "charging_source": data.charging_source if data else None,
             "charging": [s.as_dict() for s in (data.charging or [])] if data else [],
+            "commute": _commute_ws(coordinator, data, alarms),
         },
     )
+
+
+def _commute_ws(coordinator: SpritAlarmCoordinator, data, alarms: dict) -> dict | None:
+    """Commuter mode for the panel: route and stations within the detour."""
+    if not coordinator.commute_enabled:
+        return None
+    info = (data.commute if data else None) or {}
+    return {
+        "from": info.get("from") or coordinator.commute_from,
+        "to": info.get("to") or coordinator.commute_to,
+        "distance_km": info.get("distance_km"),
+        "duration_min": info.get("duration_min"),
+        "max_detour_km": coordinator.commute_detour_km,
+        "fuels": {
+            fuel: [
+                {**s.as_dict(), "favorite": coordinator.is_favorite(s), "alarm": alarms.get(fuel) == s.id}
+                for s in coordinator.commute_stations(fuel, data)
+            ]
+            for fuel in coordinator.fuel_types
+        },
+    }
