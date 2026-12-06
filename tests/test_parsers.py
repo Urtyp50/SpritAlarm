@@ -130,3 +130,19 @@ def test_charging_station_from_old_cache():
 def test_address():
     data = {"address": {"road": "Stadtplatz", "house_number": "27", "postcode": "4400", "city": "Steyr"}}
     assert osm.parse_address(data) == "Stadtplatz 27, 4400 Steyr"
+
+
+def test_published_charging_file():
+    """The nightly file of the web app: compact rows, distances worked out here."""
+    data = {"updated": "2026-12-06T02:17:00+00:00", "stations": [
+        {"id": "osm-node-1", "name": "Nah", "lat": 48.04, "lon": 14.42, "max_power_kw": 150,
+         "connectors": [{"type": "CCS", "power_kw": 150, "count": 2}], "price_kwh": 0.59},
+        {"id": "osm-node-2", "lat": 48.2, "lon": 16.37},  # Wien: outside 5 km
+        {"id": "osm-node-3", "name": "Ohne Leistung", "lat": 48.05, "lon": 14.41, "connectors": [{"type": "Typ 2"}]},
+        {"name": "kaputt"},
+    ]}
+    stations = charging.parse_published(data, *HOME, 5)
+    assert [s.id for s in stations] == ["osm-node-1", "osm-node-3"]
+    assert stations[0].fast and stations[0].price_kwh == 0.59 and stations[0].connectors[0].count == 2
+    assert stations[1].connectors[0].power_kw is None and stations[1].max_power_kw is None
+    assert charging.parse_published({}, *HOME, 5) == [] and charging.parse_published(None, *HOME, 5) == []

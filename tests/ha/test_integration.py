@@ -41,6 +41,8 @@ def mock_sources(aioclient_mock):
     aioclient_mock.get(
         econtrol.URL, params=econtrol.params(48.039, 14.419, "GAS"), text=(FIXTURES / "econtrol_gas.json").read_text()
     )
+    # nightly file not reachable: the integration falls back to Overpass
+    aioclient_mock.get(charging.PUBLISHED_URL, status=404)
     aioclient_mock.post(charging.OVERPASS_URLS[0], text=(FIXTURES / "overpass_charging.json").read_text())
     aioclient_mock.get(osm.REVERSE_URL, text=json.dumps({"address": {"road": "Stadtplatz", "postcode": "4400", "city": "Steyr"}}))
     return aioclient_mock

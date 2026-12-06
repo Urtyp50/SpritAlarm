@@ -22,6 +22,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;
   if (url.origin !== self.location.origin && url.hostname !== "cdn.jsdelivr.net") return;
+  if (url.origin === self.location.origin && url.pathname.includes("/data/")) {
+    // charging stations (rebuilt every night): network first, the cached copy only offline
+    event.respondWith(
+      fetch(event.request).then((resp) => {
+        if (resp.ok) { const copy = resp.clone(); caches.open(VERSION).then((c) => c.put(event.request, copy)); }
+        return resp;
+      }).catch(() => caches.match(event.request)),
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((hit) => {
       const net = fetch(event.request).then((resp) => {
