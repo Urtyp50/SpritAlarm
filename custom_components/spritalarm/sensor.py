@@ -197,6 +197,7 @@ class CommuteSensor(SpritAlarmEntity, SensorEntity):
             "distance_km": info.get("distance_km"),
             "duration_min": info.get("duration_min"),
             "max_detour_km": c.commute_detour_km,
+            "avoid_motorways": c.commute_avoid_motorways,
             "best": {f: s.id for f, s in best.items() if s},
             "fuels": {
                 f: [_commute_row(c, s, f) for s in c.commute_stations(f)[:MAX_ROWS_ATTR]] for f in c.fuel_types

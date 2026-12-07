@@ -191,6 +191,23 @@ async def test_commute(hass: HomeAssistant, steyr, mock_commute) -> None:
     assert len(again) == len(geo_route) == 3
 
 
+async def test_commute_avoid_motorways(hass: HomeAssistant, steyr, mock_commute) -> None:
+    mock_commute.get(commute.VALHALLA_URL, text=(FIXTURES / "valhalla_linz_steyr_no_motorway.json").read_text())
+    entry = await _setup(hass, COMMUTE)
+    assert entry.runtime_data.data.commute["distance_km"] == 44.7  # OSRM, with motorways
+    switch = next(s.entity_id for s in hass.states.async_all("switch") if s.attributes.get("icon") == "mdi:highway")
+    assert hass.states.get(switch).state == "off"
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    c = entry.runtime_data
+    assert entry.options["commute_avoid_motorways"] is True
+    assert c.data.commute["distance_km"] == 43.0 and c.data.commute["avoid_motorways"] is True
+    assert any("valhalla1.openstreetmap.de" in str(u) for _, u, *_ in mock_commute.mock_calls)
+    assert c.commute_stations("DIE")
+    assert hass.states.get(switch).state == "on"
+
+
 async def test_commute_needs_both_addresses(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result2 = await hass.config_entries.flow.async_configure(result["flow_id"], {**OPTIONS, "commute_from": "Linz"})

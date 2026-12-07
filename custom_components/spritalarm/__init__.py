@@ -167,6 +167,7 @@ def _commute_ws(coordinator: SpritAlarmCoordinator, data, alarms: dict) -> dict 
         "distance_km": info.get("distance_km"),
         "duration_min": info.get("duration_min"),
         "max_detour_km": coordinator.commute_detour_km,
+        "avoid_motorways": coordinator.commute_avoid_motorways,
         "fuels": {
             fuel: [
                 {**s.as_dict(), "favorite": coordinator.is_favorite(s), "alarm": alarms.get(fuel) == s.id}

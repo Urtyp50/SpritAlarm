@@ -174,6 +174,19 @@ def test_route_parse_and_url():
     assert commute.parse_route({"code": "NoRoute", "routes": []}) is None
 
 
+def test_valhalla_route_without_motorways():
+    r = commute.parse_valhalla(_load("valhalla_linz_steyr_no_motorway.json"))
+    assert r["distance_km"] == 43.0 and r["duration_min"] == 66  # longer than the 41 min over the A1/A9 junction
+    assert abs(r["points"][0][0] - LINZ[0]) < 0.01 and abs(r["points"][-1][0] - STEYR[0]) < 0.01
+    assert all(commute._km(a, b) >= 0.05 for a, b in zip(r["points"], r["points"][1:-1]))  # thinned
+    params = commute.valhalla_params((48.30612, 14.28593), (48.03912, 14.41876))
+    q = json.loads(params["json"])
+    assert q["locations"][0] == {"lat": 48.306, "lon": 14.286}  # rounded to ~100 m
+    assert q["costing_options"]["auto"]["use_highways"] == 0
+    assert commute.parse_valhalla({"error_code": 442, "error": "No path could be found"}) is None
+    assert commute.decode_polyline("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI", 6) == [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)]
+
+
 def test_samples_every_5_km():
     pts = commute.sample_points(_route()["points"])
     assert 9 <= len(pts) <= 12  # 44.7 km

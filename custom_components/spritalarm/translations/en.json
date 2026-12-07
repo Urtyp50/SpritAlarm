@@ -24,7 +24,8 @@
           "ocm_api_key": "Open Charge Map API key (optional)",
           "commute_from": "Commute: start",
           "commute_to": "Commute: destination",
-          "commute_detour_km": "Commute: maximum detour"
+          "commute_detour_km": "Commute: maximum detour",
+          "commute_avoid_motorways": "Commute: avoid motorways"
         },
         "data_description": {
           "radius_km": "Only stations within this distance of the home location set in Home Assistant. 0 = all that E-Control returns. The position is sent to E-Control and OpenStreetMap rounded to about 100 m.",
@@ -34,7 +35,8 @@
           "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices).",
           "commute_from": "Commuter mode: e.g. \"Linz, Hauptplatz\". With start and destination, SpritAlarm also recommends stations along the way. Both empty = off.",
           "commute_to": "e.g. \"Steyr, Werkstraße 1\". The address goes to OpenStreetMap, the route to the OSRM server of FOSSGIS (rounded to about 100 m).",
-          "commute_detour_km": "Stations on the way may cost at most this detour (there and back), e.g. 2 km."
+          "commute_detour_km": "Stations on the way may cost at most this detour (there and back), e.g. 2 km.",
+          "commute_avoid_motorways": "Plan the route without motorways (route from Valhalla instead of OSRM)."
         }
       }
     }
@@ -60,7 +62,8 @@
           "ocm_api_key": "Open Charge Map API key (optional)",
           "commute_from": "Commute: start",
           "commute_to": "Commute: destination",
-          "commute_detour_km": "Commute: maximum detour"
+          "commute_detour_km": "Commute: maximum detour",
+          "commute_avoid_motorways": "Commute: avoid motorways"
         },
         "data_description": {
           "radius_km": "Only stations within this distance of the home location set in Home Assistant. 0 = all that E-Control returns. The position is sent to E-Control and OpenStreetMap rounded to about 100 m.",
@@ -70,7 +73,8 @@
           "ocm_api_key": "Empty = charging stations from OpenStreetMap. With a free key from openchargemap.org they come from Open Charge Map (often with prices).",
           "commute_from": "Commuter mode: e.g. \"Linz, Hauptplatz\". With start and destination, SpritAlarm also recommends stations along the way. Both empty = off.",
           "commute_to": "e.g. \"Steyr, Werkstraße 1\". The address goes to OpenStreetMap, the route to the OSRM server of FOSSGIS (rounded to about 100 m).",
-          "commute_detour_km": "Stations on the way may cost at most this detour (there and back), e.g. 2 km."
+          "commute_detour_km": "Stations on the way may cost at most this detour (there and back), e.g. 2 km.",
+          "commute_avoid_motorways": "Plan the route without motorways (route from Valhalla instead of OSRM)."
         }
       }
     }
@@ -112,6 +116,9 @@
     "switch": {
       "brand": {
         "name": "Alarm {brand}"
+      },
+      "avoid_motorways": {
+        "name": "Avoid motorways"
       }
     },
     "text": {

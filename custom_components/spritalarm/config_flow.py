@@ -12,6 +12,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_CHARGING,
+    CONF_COMMUTE_AVOID_MOTORWAYS,
     CONF_COMMUTE_DETOUR,
     CONF_COMMUTE_FROM,
     CONF_COMMUTE_TO,
@@ -69,6 +70,9 @@ def _schema(values: dict[str, Any]) -> vol.Schema:
                     min=0, max=5, step=0.5, unit_of_measurement="km", mode=selector.NumberSelectorMode.BOX
                 )
             ),
+            vol.Optional(
+                CONF_COMMUTE_AVOID_MOTORWAYS, default=bool(values.get(CONF_COMMUTE_AVOID_MOTORWAYS, False))
+            ): selector.BooleanSelector(),
             vol.Optional(CONF_CHARGING, default=values.get(CONF_CHARGING, DEFAULT_CHARGING)): selector.BooleanSelector(),
             vol.Optional(CONF_MIN_POWER_KW, **default(CONF_MIN_POWER_KW)): selector.NumberSelector(
                 selector.NumberSelectorConfig(

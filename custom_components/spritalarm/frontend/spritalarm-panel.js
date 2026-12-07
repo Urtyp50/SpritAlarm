@@ -216,7 +216,7 @@ class SpritAlarmPanel extends HTMLElement {
       <section class="stats">
         <div><span class="n">${best ? euro(best.price) : "–"}</span><span>billigster ${esc(names[fuel] || "")} unterwegs${best ? ` · ${esc(best.name)}, nach ${num(best.route_km, 0)} km` : ""}</span></div>
         <div><span class="n">${saving == null ? "–" : `${num(saving, 1)} ct`}</span><span>${saving == null || saving >= 0 ? "billiger als im Umkreis zuhause" : "teurer als im Umkreis zuhause"}</span></div>
-        <div><span class="n">${c.distance_km != null ? `${num(c.distance_km, 0)} km` : "–"}</span><span>${esc(c.from || "?")} → ${esc(c.to || "?")}${c.duration_min ? ` · ${c.duration_min} min` : ""}</span></div>
+        <div><span class="n">${c.distance_km != null ? `${num(c.distance_km, 0)} km` : "–"}</span><span>${esc(c.from || "?")} → ${esc(c.to || "?")}${c.duration_min ? ` · ${c.duration_min} min` : ""}${c.avoid_motorways ? " · ohne Autobahn" : ""}</span></div>
         <div><span class="n">${all.length}</span><span>Tankstellen mit höchstens ${num(c.max_detour_km, 1)} km Umweg</span></div>
       </section>
       <section class="filters">
