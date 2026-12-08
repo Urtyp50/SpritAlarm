@@ -158,6 +158,13 @@ class SpritAlarmCard extends HTMLElement {
   .nm { flex:1; min-width:0; }
   .nm b { display:block; font-size:.88rem; font-weight:600; color:var(--primary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .nm em { display:block; font-style:normal; font-size:.72rem; color:var(--secondary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* ad hoc sign: a small blue road-sign style plate */
+  /* power tile with the ad hoc sign below it */
+  .kwc { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .ah { display:block; padding:0 4px; border-radius:4px;
+    background:#1565c0; color:#fff; font-size:.6rem; font-weight:800; letter-spacing:.5px; line-height:1.4;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85), 0 0 0 1px #1565c0; }
+  .ah.no { background:transparent; color:var(--secondary-text-color); box-shadow:inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.5)); text-decoration:line-through; font-weight:700; }
   .pr { text-align:right; flex:0 0 auto; }
   .pr b { display:block; font-size:1rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--primary-text-color); }
   .pr b.na { font-size:.78rem; font-weight:500; color:var(--secondary-text-color); }
@@ -198,6 +205,7 @@ class SpritAlarmCard extends HTMLElement {
   .pin.ev { width:14px; height:14px; padding:0; border-radius:50%; background:${SA_GREEN}; z-index:0; opacity:.85;
             box-shadow:0 1px 3px rgba(0,0,0,.3), 0 0 0 1.5px #fff; }
   .pin.ev ha-icon { --mdc-icon-size:10px; }
+  .pin.ev.ah-pin { box-shadow:0 0 0 2px #1565c0; }
   .home { width:30px; height:30px; border-radius:50%; background:${SA_ACCENT}; color:#fff; z-index:2;
           box-shadow:0 1px 4px rgba(0,0,0,.35), 0 0 0 3px #fff; display:flex; align-items:center; justify-content:center; }
   .home ha-icon { --mdc-icon-size:18px; }
@@ -445,7 +453,7 @@ class SpritAlarmCard extends HTMLElement {
       const [x, y] = at(s.lat, s.lon);
       if (!inside(x, y)) return "";
       const tip = [s.name, s.max_power_kw ? this._fmt(s.max_power_kw, 0) + " kW" : null, s.adhoc === true ? "Ad-hoc ✓" : s.adhoc === false ? "kein Ad-hoc" : null, this._fmt(s.distance_km, 1) + " km"].filter(Boolean).join(" · ");
-      return `<div class="pin ev" data-lat="${s.lat}" data-lon="${s.lon}" style="left:${x}px;top:${y}px" title="${this._esc(tip)}"><ha-icon icon="mdi:lightning-bolt"></ha-icon></div>`;
+      return `<div class="pin ev${s.adhoc ? " ah-pin" : ""}" data-lat="${s.lat}" data-lon="${s.lon}" style="left:${x}px;top:${y}px" title="${this._esc(tip)}"><ha-icon icon="mdi:lightning-bolt"></ha-icon></div>`;
     }).join("");
     const fuel = stations.slice().reverse().map((s) => {
       const [x, y] = at(s.lat, s.lon);
@@ -723,10 +731,13 @@ class SpritAlarmCard extends HTMLElement {
             const kw = s.max_power_kw;
             const col = !kw ? "#78909c" : kw >= 150 ? "#1b5e20" : kw >= 50 ? SA_GREEN : "#689f38";
             const plugs = (s.connectors || []).map((c) => (c.count > 1 ? c.count + "× " : "") + c.type).join(", ");
-            const adhoc = s.adhoc === true ? "Ad-hoc ✓" + (s.adhoc_via && s.adhoc_via.length ? " (" + s.adhoc_via.join(", ") + ")" : "") : s.adhoc === false ? "kein Ad-hoc" : null;
-            const meta = [adhoc, s.operator && s.operator !== s.name ? s.operator : null, plugs || null, s.fee].filter(Boolean).join(" · ");
+            const via = s.adhoc && s.adhoc_via && s.adhoc_via.length ? s.adhoc_via.join(", ") : null;
+            const sign = s.adhoc === true
+              ? `<span class="ah" title="Ad-hoc laden: ohne Vertrag oder Ladekarte${via ? " · " + this._esc(via) : ""}">A-H</span>`
+              : s.adhoc === false ? `<span class="ah no" title="Laut Daten nur mit Ladekarte oder Vertrag">A-H</span>` : "";
+            const meta = [via, s.operator && s.operator !== s.name ? s.operator : null, plugs || null, s.fee].filter(Boolean).join(" · ");
             return `<div class="row" data-lat="${s.lat}" data-lon="${s.lon}" title="Route planen"><div class="rtop">
-              <span class="st kw" style="background:${col}">${kw ? this._fmt(kw, 0) : "?"}<small>kW</small></span>
+              <div class="kwc"><span class="st kw" style="background:${col}">${kw ? this._fmt(kw, 0) : "?"}<small>kW</small></span>${sign}</div>
               <div class="nm"><b>${this._esc(s.name)}</b><em>${this._esc(meta || s.address || " ")}</em></div>
               <div class="pr"><b>${this._fmt(s.distance_km, 1)} km</b><em>${s.price_kwh != null ? this._fmt(s.price_kwh, 2) + " €/kWh" : s.price_min != null ? this._fmt(s.price_min, 2) + " €/min" : s.points ? s.points + (s.points === 1 ? " Ladepunkt" : " Ladepunkte") : ""}</em></div>
             </div></div>`;
