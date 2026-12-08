@@ -174,6 +174,19 @@ def test_route_parse_and_url():
     assert commute.parse_route({"code": "NoRoute", "routes": []}) is None
 
 
+def test_valhalla_route_without_motorways():
+    r = commute.parse_valhalla(_load("valhalla_linz_steyr_no_motorway.json"))
+    assert r["distance_km"] == 43.0 and r["duration_min"] == 66  # longer than the 41 min over the A1/A9 junction
+    assert abs(r["points"][0][0] - LINZ[0]) < 0.01 and abs(r["points"][-1][0] - STEYR[0]) < 0.01
+    assert all(commute._km(a, b) >= 0.05 for a, b in zip(r["points"], r["points"][1:-1]))  # thinned
+    params = commute.valhalla_params((48.30612, 14.28593), (48.03912, 14.41876))
+    q = json.loads(params["json"])
+    assert q["locations"][0] == {"lat": 48.306, "lon": 14.286}  # rounded to ~100 m
+    assert q["costing_options"]["auto"]["use_highways"] == 0
+    assert commute.parse_valhalla({"error_code": 442, "error": "No path could be found"}) is None
+    assert commute.decode_polyline("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI", 6) == [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)]
+
+
 def test_samples_every_5_km():
     pts = commute.sample_points(_route()["points"])
     assert 9 <= len(pts) <= 12  # 44.7 km
@@ -205,3 +218,28 @@ def test_search_parse():
                                   "address": {"road": "Stadtplatz", "town": "Steyr", "state": "Oberösterreich"}}])[2] == "Stadtplatz, Steyr"
     assert commute.parse_search([]) is None and commute.parse_search(None) is None
     assert commute.search_params(" Linz ")["q"] == "Linz" and commute.search_params("x")["countrycodes"] == "at"
+
+
+def test_adhoc_osm():
+    p = charging.parse_adhoc_osm
+    assert p({}) == (None, [])
+    assert p({"payment:credit_cards": "yes", "payment:visa_contactless": "yes", "payment:mastercard": "yes"}) == (
+        True, ["Kreditkarte", "kontaktlos"])
+    assert p({"authentication:none": "yes"}) == (True, ["ohne Anmeldung"])
+    assert p({"payment:cards": "no", "payment:membership_card": "yes"}) == (False, [])
+    assert p({"payment:cash": "no"}) == (None, [])  # card-only stations say this too
+    assert p({"payment:app": "yes"}) == (None, [])  # an app usually needs an account
+    assert p({"description": "Ad-hoc Laden per QR-Code"}) == (True, ["Ad-hoc"])
+    assert p({"payment:qr_code": "no", "payment:contactless": "yes"}) == (True, ["kontaktlos"])
+
+
+def test_adhoc_in_stations():
+    stations = {s.id: s for s in charging.parse_overpass(_load("overpass_charging.json"), *HOME, 50)}
+    assert any(s.adhoc for s in stations.values())
+    assert all(s.adhoc is None and not s.adhoc_via for s in stations.values() if s.id == "osm-node-8825211511")
+    s = next(s for s in stations.values() if s.adhoc)
+    assert ChargingStation.from_dict(s.as_dict()) == s
+    assert charging.parse_adhoc_ocm({"UsageTypeID": 5}) == (True, ["vor Ort zahlen"])
+    assert charging.parse_adhoc_ocm({"UsageTypeID": 4}) == (False, [])
+    assert charging.parse_adhoc_ocm({"UsageTypeID": 1, "UsageCost": "Adhoc 0,69 €/kWh"}) == (True, ["Ad-hoc"])
+    assert charging.parse_adhoc_ocm({}) == (None, [])

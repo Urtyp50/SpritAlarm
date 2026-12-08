@@ -17,6 +17,7 @@ CONF_OCM_API_KEY = "ocm_api_key"
 CONF_COMMUTE_FROM = "commute_from"
 CONF_COMMUTE_TO = "commute_to"
 CONF_COMMUTE_DETOUR = "commute_detour_km"
+CONF_COMMUTE_AVOID_MOTORWAYS = "commute_avoid_motorways"
 # Price alarm per fuel type, e.g. "limit_DIE": 1.55 (€/l, 0 or empty = off)
 CONF_LIMIT_PREFIX = "limit_"
 

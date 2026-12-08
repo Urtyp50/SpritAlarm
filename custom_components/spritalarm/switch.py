@@ -1,4 +1,4 @@
-"""One switch per brand ('OMV'): on = only alarm for (and highlight) stations of these brands."""
+"""Switches: one per brand ('OMV': on = only alarm for these brands) and "avoid motorways" for the commute."""
 
 from __future__ import annotations
 
@@ -31,6 +31,8 @@ async def async_setup_entry(
     for reg in er.async_entries_for_config_entry(registry, entry.entry_id):
         if reg.domain == "switch" and reg.unique_id.startswith(prefix) and reg.unique_id not in wanted:
             registry.async_remove(reg.entity_id)
+    if coordinator.commute_enabled:
+        switches.append(AvoidMotorwaysSwitch(coordinator))
     async_add_entities(switches)
 
 
@@ -70,3 +72,31 @@ class BrandSwitch(SpritAlarmEntity, SwitchEntity):
             options=self.coordinator.favorite_options(self._brand, on),
         )
         self.async_write_ha_state()
+
+
+class AvoidMotorwaysSwitch(SpritAlarmEntity, SwitchEntity):
+    """Commuter mode: plan the route without motorways. Stored in the options; changing it fetches the new route."""
+
+    _attr_icon = "mdi:highway"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "avoid_motorways"
+
+    def __init__(self, coordinator: SpritAlarmCoordinator) -> None:
+        super().__init__(coordinator, "avoid_motorways")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.commute_avoid_motorways
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
+
+    async def _set(self, on: bool) -> None:
+        if on == self.is_on:
+            return
+        self.hass.config_entries.async_update_entry(
+            self.coordinator.config_entry, options=self.coordinator.avoid_motorways_options(on)
+        )

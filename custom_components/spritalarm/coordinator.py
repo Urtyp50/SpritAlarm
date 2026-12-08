@@ -22,6 +22,7 @@ from .const import (
     CHARGING_FALLBACK_RADIUS_KM,
     CHARGING_MAX_AGE,
     CONF_CHARGING,
+    CONF_COMMUTE_AVOID_MOTORWAYS,
     CONF_COMMUTE_DETOUR,
     CONF_COMMUTE_FROM,
     CONF_COMMUTE_TO,
@@ -114,6 +115,10 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         return bool(self.commute_from and self.commute_to)
 
     @property
+    def commute_avoid_motorways(self) -> bool:
+        return bool(self.opts.get(CONF_COMMUTE_AVOID_MOTORWAYS))
+
+    @property
     def commute_detour_km(self) -> float:
         value = self.opts.get(CONF_COMMUTE_DETOUR)
         return float(value) if value not in (None, "") else commute.DEFAULT_MAX_DETOUR_KM
@@ -154,6 +159,9 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         if on:
             brands.append(brand)
         return {**self.config_entry.options, CONF_FAVORITE_BRANDS: ", ".join(brands)}
+
+    def avoid_motorways_options(self, on: bool) -> dict[str, Any]:
+        return {**self.config_entry.options, CONF_COMMUTE_AVOID_MOTORWAYS: on}
 
     def is_favorite(self, station: FuelStation) -> bool:
         brands = self.favorite_brands
@@ -259,6 +267,7 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
             "to": end[2],
             "distance_km": route["distance_km"],
             "duration_min": route["duration_min"],
+            "avoid_motorways": self.commute_avoid_motorways,
             "fuels": fuels,
         }
 
@@ -274,14 +283,18 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
         return hit
 
     async def _route(self, start: tuple, end: tuple) -> dict:
-        """Route of the commute, kept for a week (it only changes with the addresses)."""
-        key = f"{start[0]:.3f},{start[1]:.3f};{end[0]:.3f},{end[1]:.3f}"
+        """Route of the commute, kept for a week (it only changes with the addresses or "avoid motorways")."""
+        avoid = self.commute_avoid_motorways
+        key = f"{start[0]:.3f},{start[1]:.3f};{end[0]:.3f},{end[1]:.3f}" + (";no-motorway" if avoid else "")
         cached = self._cache.get("route") or {}
         if cached.get("key") == key and (
             dt_util.utcnow() - dt_util.parse_datetime(cached["fetched"]) < ROUTE_MAX_AGE
         ):
             return cached["route"]
-        route = commute.parse_route(await self._get_json(commute.route_url(start, end), commute.ROUTE_PARAMS))
+        if avoid:
+            route = commute.parse_valhalla(await self._get_json(commute.VALHALLA_URL, commute.valhalla_params(start, end)))
+        else:
+            route = commute.parse_route(await self._get_json(commute.route_url(start, end), commute.ROUTE_PARAMS))
         if route is None:
             raise UpdateFailed("Keine Route zwischen Start und Ziel gefunden")
         self._cache["route"] = {"key": key, "fetched": dt_util.utcnow().isoformat(), "route": route}

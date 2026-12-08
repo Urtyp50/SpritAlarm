@@ -2,6 +2,7 @@
 
 1. Start and destination are typed as addresses and looked up once (Nominatim).
 2. The route comes from the public OSRM server of FOSSGIS (OpenStreetMap data, no key).
+   "Avoid motorways" asks the Valhalla server of FOSSGIS instead: OSRM cannot leave them out.
 3. Every few km along the route E-Control is asked for the stations around that point.
 4. Every station gets its position along the route ("after 18 km") and the detour it costs:
    there and back from the nearest point of the route.
@@ -11,12 +12,15 @@ The web app (pwa/app.js) does the same in JavaScript; keep both in step.
 
 from __future__ import annotations
 
+import json
 from math import asin, cos, hypot, radians, sin, sqrt
 
 from ..models import FuelStation
 
 ROUTE_URL = "https://routing.openstreetmap.de/routed-car/route/v1/driving/{lon1:.3f},{lat1:.3f};{lon2:.3f},{lat2:.3f}"
 ROUTE_PARAMS = {"overview": "full", "geometries": "geojson", "steps": "false"}
+# Valhalla, also run by FOSSGIS: the only free server that can leave out motorways
+VALHALLA_URL = "https://valhalla1.openstreetmap.de/route"
 SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 
 STEP_KM = 5.0  # E-Control returns the 10 nearest stations: every 5 km finds all along the road
@@ -55,26 +59,72 @@ def route_url(start: tuple[float, float], end: tuple[float, float]) -> str:
 
 
 def parse_route(data: dict) -> dict | None:
-    """{'points': [[lat, lon], ...], 'distance_km', 'duration_min'}; points thinned to >= 50 m apart."""
+    """OSRM: {'points': [[lat, lon], ...], 'distance_km', 'duration_min'}; points thinned to >= 50 m apart."""
     routes = (data or {}).get("routes") if isinstance(data, dict) else None
     if not routes or (data or {}).get("code") != "Ok":
         return None
     r = routes[0]
     coords = ((r.get("geometry") or {}).get("coordinates")) or []
+    return _route([(lat, lon) for lon, lat, *_ in coords], float(r.get("distance") or 0) / 1000, float(r.get("duration") or 0))
+
+
+def valhalla_params(start: tuple[float, float], end: tuple[float, float]) -> dict:
+    """Route without motorways; start and destination rounded to about 100 m like for OSRM."""
+    query = {
+        "locations": [{"lat": round(start[0], 3), "lon": round(start[1], 3)}, {"lat": round(end[0], 3), "lon": round(end[1], 3)}],
+        "costing": "auto",
+        "costing_options": {"auto": {"use_highways": 0}},
+        "directions_type": "none",
+        "units": "kilometers",
+    }
+    return {"json": json.dumps(query, separators=(",", ":"))}
+
+
+def parse_valhalla(data: dict) -> dict | None:
+    """Valhalla: same result as parse_route."""
+    trip = (data or {}).get("trip") if isinstance(data, dict) else None
+    if not trip or trip.get("status") != 0 or not trip.get("legs"):
+        return None
+    coords = [p for leg in trip["legs"] for p in decode_polyline(leg.get("shape") or "")]
+    summary = trip.get("summary") or {}
+    return _route(coords, float(summary.get("length") or 0), float(summary.get("time") or 0))
+
+
+def decode_polyline(text: str, precision: int = 6) -> list[tuple[float, float]]:
+    """Encoded polyline (Valhalla uses 6 decimals) -> [(lat, lon), ...]."""
+    out: list[tuple[float, float]] = []
+    index = lat = lon = 0
+    factor = 10**precision
+    while index < len(text):
+        for is_lat in (True, False):
+            shift = result = 0
+            while True:
+                b = ord(text[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if result & 1 else result >> 1
+            if is_lat:
+                lat += delta
+            else:
+                lon += delta
+        out.append((lat / factor, lon / factor))
+    return out
+
+
+def _route(coords: list[tuple[float, float]], distance_km: float, duration_s: float) -> dict | None:
     points: list[list[float]] = []
-    for lon, lat, *_ in coords:
+    for lat, lon in coords:
         p = [round(float(lat), 5), round(float(lon), 5)]
         if not points or _km(points[-1], p) >= 0.05:
             points.append(p)
-    if coords and points[-1] != [round(coords[-1][1], 5), round(coords[-1][0], 5)]:
-        points.append([round(coords[-1][1], 5), round(coords[-1][0], 5)])
+    if coords and points[-1] != [round(coords[-1][0], 5), round(coords[-1][1], 5)]:
+        points.append([round(coords[-1][0], 5), round(coords[-1][1], 5)])
     if len(points) < 2:
         return None
-    return {
-        "points": points,
-        "distance_km": round(float(r.get("distance") or 0) / 1000, 1),
-        "duration_min": round(float(r.get("duration") or 0) / 60),
-    }
+    return {"points": points, "distance_km": round(distance_km, 1), "duration_min": round(duration_s / 60)}
 
 
 def _km(a: list[float], b: list[float]) -> float:

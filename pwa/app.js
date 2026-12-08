@@ -17,6 +17,8 @@ const OVERPASS = [
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 // Commuter mode (same as sources/commute.py of the integration)
 const ROUTING = "https://routing.openstreetmap.de/routed-car/route/v1/driving";
+// "Autobahn vermeiden": OSRM cannot leave motorways out, Valhalla (also FOSSGIS) can
+const VALHALLA = "https://valhalla1.openstreetmap.de/route";
 const STEP_KM = 5, MAX_SAMPLES = 30, KEEP_OFFSET_KM = 2.5, ROUTE_MAX_AGE = 7 * 864e5;
 const FUEL_NAMES = { DIE: "Diesel", SUP: "Super 95", GAS: "CNG" };
 const BRANDS = ["OMV", "Avanti", "BP", "Shell", "Eni", "JET", "Turmöl", "Genol", "Avia", "IQ", "SOCAR", "Diskont"];
@@ -32,7 +34,7 @@ const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 const defaults = {
   home: null, useLocation: true, manualHome: false, radius: 10, limits: {}, favorites: [],
   filter: "", fuel: "Diesel", alarmState: {}, fuels: null, updated: null, errors: {}, charging: null,
-  // commuter mode: {from: {text, lat, lon, name}, to: {...}, detour: km}; route and stations in commuteData
+  // commuter mode: {from: {text, lat, lon, name}, to: {...}, detour: km, avoidMotorways}; route and stations in commuteData
   commute: null, commuteData: null,
 };
 function load() {
@@ -146,6 +148,29 @@ function chargePrice(text) {
   return [found.kwh ?? null, found.min ?? null];
 }
 const count = (v) => { const m = /^\d+/.exec(String(v || "")); return m ? Number(m[0]) : null; };
+// Ad hoc charging (no contract, no charging card) from the payment tags, as in sources/charging.py:
+// [true|false|null, ["Kreditkarte", ...]]. "no" counts only for the first group (cash "no" is common).
+const ADHOC_TAGS = {
+  "payment:credit_cards": "Kreditkarte", "payment:visa": "Kreditkarte", "payment:mastercard": "Kreditkarte",
+  "payment:debit_cards": "Bankomatkarte", "payment:maestro": "Bankomatkarte", "authentication:debit_card": "Bankomatkarte",
+  "payment:cards": "Karte", "payment:contactless": "kontaktlos", "payment:visa_contactless": "kontaktlos",
+  "payment:mastercard_contactless": "kontaktlos", "payment:apple_pay": "kontaktlos", "payment:google_pay": "kontaktlos",
+  "authentication:contactless": "kontaktlos", "payment:qr_code": "QR-Code/Web", "payment:paypal": "QR-Code/Web",
+};
+const ADHOC_TAGS_YES_ONLY = { "payment:cash": "bar", "payment:coins": "bar", "authentication:none": "ohne Anmeldung" };
+function adhocOf(t) {
+  const via = [];
+  let saidNo = false;
+  for (const [table, noCounts] of [[ADHOC_TAGS, true], [ADHOC_TAGS_YES_ONLY, false]]) {
+    for (const [k, label] of Object.entries(table)) {
+      const v = String(t[k] || "").toLowerCase();
+      if (v === "yes" && !via.includes(label)) via.push(label);
+      else if (v === "no" && noCounts) saidNo = true;
+    }
+  }
+  if (/ad[\s-]?hoc/i.test(["charge", "description", "note", "payment:note"].map((k) => t[k] || "").join(" ")) && !via.includes("Ad-hoc")) via.push("Ad-hoc");
+  return via.length ? [true, via] : [saidNo ? false : null, via];
+}
 
 // Stations within the radius, nearest first. First from the nightly file next to the app
 // (all of Austria, built by GitHub Actions: nothing about the position leaves the phone),
@@ -178,6 +203,7 @@ async function loadCharging() {
         const town = [t["addr:postcode"], t["addr:city"]].filter(Boolean).join(" ");
         const operator = t.operator || t.network || t.brand || null;
         const [price_kwh, price_min] = chargePrice(t.charge);
+        const [adhoc, adhoc_via] = adhocOf(t);
         const max = powers.length ? Math.max(...powers) : null;
         stations.push({
           id: `osm-${el.type || "node"}-${el.id}`, name: t.name || operator || "Ladestation", operator,
@@ -185,7 +211,7 @@ async function loadCharging() {
           distance_km: round(d, 2), max_power_kw: max, points: count(t.capacity) || count(t["capacity:motorcar"]),
           connectors, opening_hours: t.opening_hours || null,
           fee: t.charge || { no: "kostenlos", yes: "kostenpflichtig" }[t.fee] || null,
-          price_kwh, price_min, source: "openstreetmap", fast: !!(max && max >= FAST_KW),
+          price_kwh, price_min, adhoc, adhoc_via, source: "openstreetmap", fast: !!(max && max >= FAST_KW),
         });
       }
       stations.sort((a, b) => a.distance_km - b.distance_km);
@@ -212,7 +238,7 @@ async function loadChargingFile(key, radius) {
     if (d > radius) continue;
     stations.push({
       operator: null, address: null, max_power_kw: null, points: null, opening_hours: null, fee: null,
-      price_kwh: null, price_min: null, ...s, connectors: (s.connectors || []).map((c) => ({ power_kw: null, count: 1, ...c })),
+      price_kwh: null, price_min: null, adhoc: null, adhoc_via: [], ...s, connectors: (s.connectors || []).map((c) => ({ power_kw: null, count: 1, ...c })),
       distance_km: round(d, 2), source: "openstreetmap", fast: !!(s.max_power_kw && s.max_power_kw >= FAST_KW),
     });
   }
@@ -284,7 +310,7 @@ async function searchPlace() {
 }
 
 // ------------------------------------------------------------- commuter mode
-// Route from the OSRM server of FOSSGIS, E-Control every 5 km along it, each station with
+// Route from the OSRM server of FOSSGIS (without motorways: Valhalla), E-Control every 5 km along it, each station with
 // its km along the way and the detour there and back. Start and destination go out rounded.
 async function setCommute() {
   const c = S.commute || {};
@@ -303,7 +329,8 @@ async function setCommute() {
       const town = ad.city || ad.town || ad.village || ad.municipality;
       return { lat: Number(hit.lat), lon: Number(hit.lon), name: town ? [street, town].filter(Boolean).join(", ") : hit.display_name.split(", ").slice(0, 3).join(", ") };
     };
-    S.commute = { from: { text: from.trim(), ...place(a) }, to: { text: to.trim(), ...place(b) }, detour: (S.commute && S.commute.detour) ?? 2 };
+    S.commute = { from: { text: from.trim(), ...place(a) }, to: { text: to.trim(), ...place(b) }, detour: (S.commute && S.commute.detour) ?? 2,
+      avoidMotorways: !!(S.commute && S.commute.avoidMotorways) };
     S.commuteData = null;
     save();
     CARD_RESET();
@@ -345,20 +372,51 @@ function locateOnRoute(points, lat, lon) {
 }
 async function loadRoute() {
   const c = S.commute;
-  const key = [c.from.lat, c.from.lon, c.to.lat, c.to.lon].map((v) => v.toFixed(3)).join(",");
+  const key = [c.from.lat, c.from.lon, c.to.lat, c.to.lon].map((v) => v.toFixed(3)).join(",") + (c.avoidMotorways ? ";no-motorway" : "");
   const d = S.commuteData;
   if (d && d.key === key && d.route && Date.now() - d.routeTime < ROUTE_MAX_AGE) return d.route;
-  const url = `${ROUTING}/${c.from.lon.toFixed(3)},${c.from.lat.toFixed(3)};${c.to.lon.toFixed(3)},${c.to.lat.toFixed(3)}?overview=full&geometries=geojson&steps=false`;
-  const data = await (await fetchWithin(url, {}, 20e3)).json();
-  if (data.code !== "Ok" || !data.routes || !data.routes.length) throw new Error("Keine Route gefunden");
-  const r = data.routes[0], points = [];
-  for (const [lon, lat] of r.geometry.coordinates) {
+  let coords, distance, duration;
+  if (c.avoidMotorways) {
+    const q = { locations: [{ lat: round(c.from.lat, 3), lon: round(c.from.lon, 3) }, { lat: round(c.to.lat, 3), lon: round(c.to.lon, 3) }],
+      costing: "auto", costing_options: { auto: { use_highways: 0 } }, directions_type: "none", units: "kilometers" };
+    const data = await (await fetchWithin(`${VALHALLA}?json=${encodeURIComponent(JSON.stringify(q))}`, {}, 20e3)).json();
+    const t = data.trip;
+    if (!t || t.status !== 0 || !t.legs || !t.legs.length) throw new Error("Keine Route ohne Autobahn gefunden");
+    coords = t.legs.flatMap((l) => decodePolyline(l.shape || ""));
+    distance = t.summary.length; duration = t.summary.time;
+  } else {
+    const url = `${ROUTING}/${c.from.lon.toFixed(3)},${c.from.lat.toFixed(3)};${c.to.lon.toFixed(3)},${c.to.lat.toFixed(3)}?overview=full&geometries=geojson&steps=false`;
+    const data = await (await fetchWithin(url, {}, 20e3)).json();
+    if (data.code !== "Ok" || !data.routes || !data.routes.length) throw new Error("Keine Route gefunden");
+    const r = data.routes[0];
+    coords = r.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+    distance = r.distance / 1000; duration = r.duration;
+  }
+  const points = [];
+  for (const [lat, lon] of coords) {
     const p = [round(lat, 5), round(lon, 5)];
     if (!points.length || km(...points[points.length - 1], ...p) >= 0.05) points.push(p);
   }
-  const route = { points, distance_km: round(r.distance / 1000, 1), duration_min: Math.round(r.duration / 60) };
+  const last = coords[coords.length - 1];
+  if (last && points[points.length - 1].join() !== [round(last[0], 5), round(last[1], 5)].join()) points.push([round(last[0], 5), round(last[1], 5)]);
+  const route = { points, distance_km: round(distance, 1), duration_min: Math.round(duration / 60) };
   S.commuteData = { key, route, routeTime: Date.now(), fuels: d && d.key === key ? d.fuels : null };
   return route;
+}
+// encoded polyline (Valhalla: 6 decimals) -> [[lat, lon], ...]
+function decodePolyline(text, precision = 6) {
+  const out = [], f = 10 ** precision;
+  let i = 0, lat = 0, lon = 0;
+  while (i < text.length) {
+    for (const isLat of [true, false]) {
+      let shift = 0, result = 0, b;
+      do { b = text.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const delta = result & 1 ? ~(result >> 1) : result >> 1;
+      if (isLat) lat += delta; else lon += delta;
+    }
+    out.push([lat / f, lon / f]);
+  }
+  return out;
 }
 async function loadCommute() {
   if (!S.commute) return;
@@ -468,7 +526,7 @@ function buildHass() {
     const fast = charging.filter((s) => (s.max_power_kw || 0) >= FAST_KW);
     const priced = charging.filter((s) => s.price_kwh != null).sort((a, b) => a.price_kwh - b.price_kwh || a.distance_km - b.distance_km);
     list.push(entity("sensor.spritalarm_ladestationen", "charging", S.charging ? charging.length : null, {
-      source: "openstreetmap", fast_chargers: fast.length,
+      source: "openstreetmap", fast_chargers: fast.length, adhoc_stations: charging.filter((s) => s.adhoc).length,
       nearest_fast_charger: fast[0] ? fast[0].name : null, nearest_fast_charger_km: fast[0] ? fast[0].distance_km : null,
       stations_with_price: priced.length, cheapest_price_kwh: priced[0] ? priced[0].price_kwh : null,
       cheapest_price_station: priced[0] ? priced[0].name : null, stations: charging,
@@ -481,7 +539,7 @@ function buildHass() {
     const best = (l) => l.filter((s) => s.price != null && s.open).sort((a, b) => a.price - b.price || a.detour_km - b.detour_km)[0] || null;
     list.push(entity("sensor.spritalarm_tankstellen_auf_der_pendelstrecke", "commute", d.fuels ? new Set(Object.values(on).flat().map((s) => s.id)).size : null, {
       from: S.commute.from.name, to: S.commute.to.name, distance_km: r.distance_km ?? null, duration_min: r.duration_min ?? null,
-      max_detour_km: S.commute.detour ?? 2,
+      max_detour_km: S.commute.detour ?? 2, avoid_motorways: !!S.commute.avoidMotorways,
       best: Object.fromEntries(fuels.filter((f) => best(on[f])).map((f) => [f, best(on[f]).id])),
       fuels: Object.fromEntries(fuels.map((f) => [f, on[f].map((s) => ({ ...s, brand: brandOf(s.name), favorite: isFavorite(s), alarm: alarms[f] === s.id }))])),
     }));
@@ -494,6 +552,7 @@ function buildHass() {
       }));
     }
     list.push(entity("number.spritalarm_umweg_pendelstrecke", "commute_detour", S.commute.detour ?? 2, {}));
+    list.push(entity("switch.spritalarm_autobahn_vermeiden", "avoid_motorways", S.commute.avoidMotorways ? "on" : "off", {}));
   }
   list.push(entity("text.spritalarm_filter", "filter", S.filter, {}));
   const options = fuels.map((f) => FUEL_NAMES[f]);
@@ -531,6 +590,8 @@ async function callService(domain, service, data) {
     const fuel = HASS.states[id].attributes.fuel;
     S.limits = { ...S.limits, [fuel]: Number(data.value) || 0 };
     if (S.limits[fuel]) askNotifications();
+  } else if (domain === "switch" && id === "switch.spritalarm_autobahn_vermeiden") {
+    S.commute = { ...S.commute, avoidMotorways: service === "turn_on" || (service === "toggle" && !S.commute.avoidMotorways) };
   } else if (domain === "switch") {
     const brand = HASS.states[id].attributes.brand;
     const on = S.favorites.some((f) => f.toLowerCase() === brand.toLowerCase());
@@ -539,6 +600,7 @@ async function callService(domain, service, data) {
   save();
   render();
   if (domain === "number" && id === "number.spritalarm_umkreis") { await loadCharging(); render(); }
+  if (id === "switch.spritalarm_autobahn_vermeiden") { status("Strecke wird neu berechnet …"); await loadCommute(); status(""); render(); }
 }
 
 // ----------------------------------------------------------------- rendering

@@ -28,7 +28,7 @@ class SpritAlarmCard extends HTMLElement {
     this._cfg = Object.assign({
       // Entity ids are found automatically (platform spritalarm); set them only to override.
       title: "SpritAlarm", subtitle: "Spritpreise & Ladestationen",
-      stations: null, charging: null, filter: null, fuel_filter: null, radius: null, commute: null, commute_detour: null,
+      stations: null, charging: null, filter: null, fuel_filter: null, radius: null, commute: null, commute_detour: null, avoid_motorways: null,
       map: true,
       max_rows: 10,
       max_charging: 6,
@@ -61,6 +61,7 @@ class SpritAlarmCard extends HTMLElement {
     C.radius = C.radius || by("number", "radius");
     C.commute = C.commute || by("sensor", "commute");
     C.commute_detour = C.commute_detour || by("number", "commute_detour");
+    C.avoid_motorways = C.avoid_motorways || by("switch", "avoid_motorways");
     this._bestIds = all("sensor", "best_price");
     this._limitIds = all("number", "limit");
     this._ids = true;
@@ -220,6 +221,9 @@ class SpritAlarmCard extends HTMLElement {
   .step ha-icon { --mdc-icon-size:18px; }
   .step b { min-width:62px; text-align:center; font-size:.9rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--primary-text-color); }
   .step b.pend { color:${SA_ACCENT}; }
+  .chk { display:flex; align-items:center; gap:8px; margin:8px 0 2px; font-size:.85rem; color:var(--primary-text-color); cursor:pointer; user-select:none; }
+  .chk input { width:18px; height:18px; margin:0; accent-color:${SA_ACCENT}; cursor:pointer; }
+  .chk.pend span { color:${SA_ACCENT}; }
   .lims .urow { margin:0 0 8px; }
   .lims { margin-bottom:10px; padding-bottom:4px; border-bottom:1px dashed var(--divider-color); }
   .lbl.tog { cursor:pointer; user-select:none; }
@@ -288,6 +292,7 @@ class SpritAlarmCard extends HTMLElement {
         <button id="wp" title="Mehr Umweg"><ha-icon icon="mdi:plus"></ha-icon></button>
       </div>
     </div>
+    <label class="chk hide" id="wA" title="Route ohne Autobahn planen"><input type="checkbox" id="wAc"><span>Autobahn vermeiden</span></label>
     <div class="tip hide" id="wTip"></div>
     <div class="rows" id="wrows"></div>
   </div>
@@ -314,7 +319,7 @@ class SpritAlarmCard extends HTMLElement {
       tP: $("tP"), vP: $("vP"), sP: $("sP"), vA: $("vA"), sA: $("sA"), vC: $("vC"), sC: $("sC"), eP: $("eP"),
       q: $("q"), qx: $("qx"), fuels: $("fuels"), lA: $("lA"), rows: $("rows"), more: $("more"),
       secC: $("secC"), lC: $("lC"), crows: $("crows"), bC: $("bC"),
-      secW: $("secW"), lW: $("lW"), wR: $("wR"), wT: $("wT"), wv: $("wv"), wm: $("wm"), wp: $("wp"), wTip: $("wTip"), wrows: $("wrows"),
+      secW: $("secW"), lW: $("lW"), wR: $("wR"), wT: $("wT"), wv: $("wv"), wm: $("wm"), wp: $("wp"), wTip: $("wTip"), wrows: $("wrows"), wA: $("wA"), wAc: $("wAc"),
       lB: $("lB"), lims: $("lims"), brands: $("brands"), tB: $("tB"), bB: $("bB"),
       map: $("map"), mt: $("mt"), mc: $("mc"), mcc: $("mcc"), mp: $("mp"), moff: $("moff"), lU: $("lU"), addr: $("addr"),
       rv: $("rv"), rm: $("rm"), rp: $("rp"), secD: $("secD"), tDi: $("tDi") };
@@ -351,6 +356,14 @@ class SpritAlarmCard extends HTMLElement {
     $("rp").addEventListener("click", () => this._stepper(C.radius, 0, 100, 1, 0));
     $("wm").addEventListener("click", () => this._stepper(C.commute_detour, 0, 5, -0.5, 1));
     $("wp").addEventListener("click", () => this._stepper(C.commute_detour, 0, 5, 0.5, 1));
+    $("wAc").addEventListener("change", (e) => {
+      if (!C.avoid_motorways) return;
+      const on = e.target.checked;
+      this._avoidPend = on;   // shown until the switch reports the new state (the route is fetched again)
+      this._hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: C.avoid_motorways })
+        .catch(() => { this._avoidPend = undefined; this._render(); });
+      this._render();
+    });
     if (window.ResizeObserver) {
       this._ro = new ResizeObserver(() => { this._mapSig = null; this._render(); });
       this._ro.observe($("map"));
@@ -431,7 +444,7 @@ class SpritAlarmCard extends HTMLElement {
     const ev = charging.map((s) => {
       const [x, y] = at(s.lat, s.lon);
       if (!inside(x, y)) return "";
-      const tip = [s.name, s.max_power_kw ? this._fmt(s.max_power_kw, 0) + " kW" : null, this._fmt(s.distance_km, 1) + " km"].filter(Boolean).join(" · ");
+      const tip = [s.name, s.max_power_kw ? this._fmt(s.max_power_kw, 0) + " kW" : null, s.adhoc === true ? "Ad-hoc ✓" : s.adhoc === false ? "kein Ad-hoc" : null, this._fmt(s.distance_km, 1) + " km"].filter(Boolean).join(" · ");
       return `<div class="pin ev" data-lat="${s.lat}" data-lon="${s.lon}" style="left:${x}px;top:${y}px" title="${this._esc(tip)}"><ha-icon icon="mdi:lightning-bolt"></ha-icon></div>`;
     }).join("");
     const fuel = stations.slice().reverse().map((s) => {
@@ -465,6 +478,15 @@ class SpritAlarmCard extends HTMLElement {
     E.wm.disabled = !C.commute_detour || detour <= 0;
     E.wp.disabled = !C.commute_detour || detour >= 5;
     const place = (t) => String(t || "").split(",").slice(-1)[0].trim() || "?";
+    const ao = this._o(C.avoid_motorways);
+    E.wA.classList.toggle("hide", !ao);
+    if (ao) {
+      const isOn = ao.state === "on";
+      if (this._avoidPend === isOn) this._avoidPend = undefined;
+      const apend = this._avoidPend !== undefined;
+      E.wAc.checked = apend ? this._avoidPend : isOn;
+      E.wA.classList.toggle("pend", apend);
+    }
     E.wR.textContent = a.from && a.to ? place(a.from) + " → " + place(a.to) : "Pendelstrecke";
     E.wT.textContent = a.distance_km != null ? this._fmt(a.distance_km, 0) + " km · " + a.duration_min + " min" : (wo.state === "unknown" ? "wird berechnet …" : "–");
     const all = ((a.fuels || {})[fuel] || []).filter((s) => !pend || s.detour_km <= detour + 1e-9);
@@ -701,7 +723,8 @@ class SpritAlarmCard extends HTMLElement {
             const kw = s.max_power_kw;
             const col = !kw ? "#78909c" : kw >= 150 ? "#1b5e20" : kw >= 50 ? SA_GREEN : "#689f38";
             const plugs = (s.connectors || []).map((c) => (c.count > 1 ? c.count + "× " : "") + c.type).join(", ");
-            const meta = [s.operator && s.operator !== s.name ? s.operator : null, plugs || null, s.fee].filter(Boolean).join(" · ");
+            const adhoc = s.adhoc === true ? "Ad-hoc ✓" + (s.adhoc_via && s.adhoc_via.length ? " (" + s.adhoc_via.join(", ") + ")" : "") : s.adhoc === false ? "kein Ad-hoc" : null;
+            const meta = [adhoc, s.operator && s.operator !== s.name ? s.operator : null, plugs || null, s.fee].filter(Boolean).join(" · ");
             return `<div class="row" data-lat="${s.lat}" data-lon="${s.lon}" title="Route planen"><div class="rtop">
               <span class="st kw" style="background:${col}">${kw ? this._fmt(kw, 0) : "?"}<small>kW</small></span>
               <div class="nm"><b>${this._esc(s.name)}</b><em>${this._esc(meta || s.address || " ")}</em></div>

@@ -24,7 +24,8 @@
           "ocm_api_key": "Open-Charge-Map-API-Key (optional)",
           "commute_from": "Pendelstrecke: Start",
           "commute_to": "Pendelstrecke: Ziel",
-          "commute_detour_km": "Pendelstrecke: maximaler Umweg"
+          "commute_detour_km": "Pendelstrecke: maximaler Umweg",
+          "commute_avoid_motorways": "Pendelstrecke: Autobahn vermeiden"
         },
         "data_description": {
           "radius_km": "Nur Tankstellen und Ladestationen in diesem Umkreis um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position wird auf ca. 100 m gerundet an E-Control und OpenStreetMap geschickt.",
@@ -34,7 +35,8 @@
           "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen).",
           "commute_from": "Pendler-Modus: z. B. „Linz, Hauptplatz“. Mit Start und Ziel empfiehlt SpritAlarm auch Tankstellen auf dem Weg. Beide leer = aus.",
           "commute_to": "z. B. „Steyr, Werkstraße 1“. Die Adresse geht an OpenStreetMap, die Route an den OSRM-Server der FOSSGIS (auf ca. 100 m gerundet).",
-          "commute_detour_km": "Tankstellen auf dem Weg dürfen höchstens so viel Umweg kosten (hin und zurück), z. B. 2 km."
+          "commute_detour_km": "Tankstellen auf dem Weg dürfen höchstens so viel Umweg kosten (hin und zurück), z. B. 2 km.",
+          "commute_avoid_motorways": "Route ohne Autobahn planen (Route von Valhalla statt OSRM)."
         }
       }
     }
@@ -60,7 +62,8 @@
           "ocm_api_key": "Open-Charge-Map-API-Key (optional)",
           "commute_from": "Pendelstrecke: Start",
           "commute_to": "Pendelstrecke: Ziel",
-          "commute_detour_km": "Pendelstrecke: maximaler Umweg"
+          "commute_detour_km": "Pendelstrecke: maximaler Umweg",
+          "commute_avoid_motorways": "Pendelstrecke: Autobahn vermeiden"
         },
         "data_description": {
           "radius_km": "Nur Tankstellen und Ladestationen in diesem Umkreis um den Standort aus den Home-Assistant-Einstellungen. 0 = alle, die E-Control liefert. Die Position wird auf ca. 100 m gerundet an E-Control und OpenStreetMap geschickt.",
@@ -70,7 +73,8 @@
           "ocm_api_key": "Leer = Ladestationen aus OpenStreetMap. Mit einem kostenlosen Key von openchargemap.org kommen sie von Open Charge Map (oft mit Preisen).",
           "commute_from": "Pendler-Modus: z. B. „Linz, Hauptplatz“. Mit Start und Ziel empfiehlt SpritAlarm auch Tankstellen auf dem Weg. Beide leer = aus.",
           "commute_to": "z. B. „Steyr, Werkstraße 1“. Die Adresse geht an OpenStreetMap, die Route an den OSRM-Server der FOSSGIS (auf ca. 100 m gerundet).",
-          "commute_detour_km": "Tankstellen auf dem Weg dürfen höchstens so viel Umweg kosten (hin und zurück), z. B. 2 km."
+          "commute_detour_km": "Tankstellen auf dem Weg dürfen höchstens so viel Umweg kosten (hin und zurück), z. B. 2 km.",
+          "commute_avoid_motorways": "Route ohne Autobahn planen (Route von Valhalla statt OSRM)."
         }
       }
     }
@@ -112,6 +116,9 @@
     "switch": {
       "brand": {
         "name": "Alarm {brand}"
+      },
+      "avoid_motorways": {
+        "name": "Autobahn vermeiden"
       }
     },
     "text": {

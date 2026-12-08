@@ -43,6 +43,13 @@ const chargePrice = (s) =>
   [s.price_kwh != null ? `${num(s.price_kwh, 2)} €/kWh` : null, s.price_min != null ? `${num(s.price_min, 2)} €/min` : null]
     .filter(Boolean)
     .join(" · ") || null;
+// ad hoc charging badge: yes (with how to pay), no, or nothing when unknown
+const adhocBadge = (s) =>
+  s.adhoc === true
+    ? `<span class="adhoc a-yes" title="Laden ohne Vertrag oder Ladekarte${s.adhoc_via?.length ? `: ${esc(s.adhoc_via.join(", "))}` : ""}">Ad-hoc ✓</span>`
+    : s.adhoc === false
+      ? `<span class="adhoc a-no" title="Laut Daten nur mit Ladekarte oder Vertrag">kein Ad-hoc</span>`
+      : "";
 
 class SpritAlarmPanel extends HTMLElement {
   constructor() {
@@ -51,7 +58,7 @@ class SpritAlarmPanel extends HTMLElement {
     this._data = null;
     this._error = null;
     this._loading = false;
-    this._state = { tab: "fuel", fuel: null, q: "", onlyFavorites: false, sort: "price", chargeSort: "distance", power: 0 };
+    this._state = { tab: "fuel", fuel: null, q: "", onlyFavorites: false, sort: "price", chargeSort: "distance", power: 0, onlyAdhoc: false };
     try {
       Object.assign(this._state, JSON.parse(localStorage.getItem("spritalarm-panel") || "{}"));
     } catch (e) {
@@ -183,12 +190,14 @@ class SpritAlarmPanel extends HTMLElement {
           <div class="top">
             <span class="kw k-${tier}">⚡ ${kw ? `${num(kw, 0)} kW` : "Leistung ?"}</span>
             ${s.fast ? `<span class="fav">Schnelllader</span>` : ""}
+            ${adhocBadge(s)}
             ${chargePrice(s) ? `<span class="cprice">${chargePrice(s)}</span>` : ""}
           </div>
           <h3>${esc(s.name)}</h3>
           <div class="pkg">${esc([s.operator && s.operator !== s.name ? s.operator : null, s.address].filter(Boolean).join(" · "))}</div>
           ${plugs ? `<ul class="plugs">${plugs}</ul>` : ""}
           <div class="pl">${[km(s.distance_km), s.points ? `${s.points} ${s.points === 1 ? "Ladepunkt" : "Ladepunkte"}` : null].filter(Boolean).join(" · ")}</div>
+          ${s.adhoc && s.adhoc_via?.length ? `<div class="cond">Ad-hoc laden: ${esc(s.adhoc_via.join(", "))}</div>` : ""}
           ${s.opening_hours ? `<div class="cond">Geöffnet: ${esc(s.opening_hours)}</div>` : ""}
           ${s.fee && s.fee !== chargePrice(s) ? `<div class="cond">Kosten: ${esc(s.fee)}</div>` : ""}
           <div class="foot">
@@ -216,7 +225,7 @@ class SpritAlarmPanel extends HTMLElement {
       <section class="stats">
         <div><span class="n">${best ? euro(best.price) : "–"}</span><span>billigster ${esc(names[fuel] || "")} unterwegs${best ? ` · ${esc(best.name)}, nach ${num(best.route_km, 0)} km` : ""}</span></div>
         <div><span class="n">${saving == null ? "–" : `${num(saving, 1)} ct`}</span><span>${saving == null || saving >= 0 ? "billiger als im Umkreis zuhause" : "teurer als im Umkreis zuhause"}</span></div>
-        <div><span class="n">${c.distance_km != null ? `${num(c.distance_km, 0)} km` : "–"}</span><span>${esc(c.from || "?")} → ${esc(c.to || "?")}${c.duration_min ? ` · ${c.duration_min} min` : ""}</span></div>
+        <div><span class="n">${c.distance_km != null ? `${num(c.distance_km, 0)} km` : "–"}</span><span>${esc(c.from || "?")} → ${esc(c.to || "?")}${c.duration_min ? ` · ${c.duration_min} min` : ""}${c.avoid_motorways ? " · ohne Autobahn" : ""}</span></div>
         <div><span class="n">${all.length}</span><span>Tankstellen mit höchstens ${num(c.max_detour_km, 1)} km Umweg</span></div>
       </section>
       <section class="filters">
@@ -287,11 +296,12 @@ class SpritAlarmPanel extends HTMLElement {
     if (!data.charging_enabled) {
       return `<div class="banner">Ladestationen sind aus. Einschalten unter Einstellungen → Geräte & Dienste → SpritAlarm → Konfigurieren.</div>`;
     }
-    const { q, power, chargeSort } = this._state;
+    const { q, power, chargeSort, onlyAdhoc } = this._state;
     const needle = q.trim().toLowerCase();
     const all = data.charging || [];
     const list = all
       .filter((s) => (s.max_power_kw || 0) >= power)
+      .filter((s) => !onlyAdhoc || s.adhoc === true)
       .filter((s) => !needle || `${s.name} ${s.operator ?? ""} ${s.address ?? ""}`.toLowerCase().includes(needle))
       .sort(CHARGE_SORTS[chargeSort]?.fn || CHARGE_SORTS.distance.fn);
     const fast = all.filter((s) => s.fast);
@@ -308,6 +318,7 @@ class SpritAlarmPanel extends HTMLElement {
           ${POWER_STEPS.map(
             (p) => `<button data-power="${p}" class="${power === p ? "on" : ""}">${p ? `ab ${p} kW` : "Alle"}</button>`,
           ).join("")}
+          <button id="adhoc" class="${onlyAdhoc ? "on" : ""}" title="Nur Stationen, an denen laut Daten ohne Vertrag geladen werden kann">Ad-hoc (${all.filter((s) => s.adhoc === true).length})</button>
         </div>
         <input id="q" type="search" placeholder="Betreiber, Name oder Ort suchen…" value="${esc(q)}">
         <select id="csort">
@@ -318,7 +329,7 @@ class SpritAlarmPanel extends HTMLElement {
       </section>
       <div class="hint">
         Quelle: ${data.charging_source === "openchargemap" ? "Open Charge Map" : "OpenStreetMap"} · einmal pro Tag aktualisiert ·
-        Belegung und Ladepreise sind nicht bei jeder Station bekannt
+        Belegung, Ladepreise und Ad-hoc-Laden sind nicht bei jeder Station bekannt
       </div>
       <section class="grid">
         ${list.length ? list.map((s) => this._chargeCard(s)).join("") : `<div class="empty">Keine passende Ladestation gefunden.</div>`}
@@ -369,6 +380,7 @@ class SpritAlarmPanel extends HTMLElement {
           ${tab === "charge" ? this._chargeTab(data) : tab === "commute" && data.commute ? this._commuteTab(data) : this._fuelTab(data)}
           <footer>Spritpreise: E-Control Spritpreisrechner. Ladestationen und Karte: © OpenStreetMap-Mitwirkende${
             data.charging_source === "openchargemap" ? ", Open Charge Map" : ""
+          }${data.version ? ` · SpritAlarm ${esc(data.version)}` : ""
           }. Angaben ohne Gewähr.</footer>`
             : !data && !this._error
               ? `<div class="empty">Lädt…</div>`
@@ -394,6 +406,7 @@ class SpritAlarmPanel extends HTMLElement {
     );
     root.querySelector("#q")?.addEventListener("input", (e) => this._set({ q: e.target.value }));
     root.querySelector("#sort")?.addEventListener("change", (e) => this._set({ sort: e.target.value }));
+    root.querySelector("#adhoc")?.addEventListener("click", () => this._set({ onlyAdhoc: !this._state.onlyAdhoc }));
     root.querySelector("#csort")?.addEventListener("change", (e) => this._set({ chargeSort: e.target.value }));
     root.querySelector("#only")?.addEventListener("change", (e) => this._set({ onlyFavorites: e.target.checked }));
 
@@ -463,6 +476,8 @@ const STYLE = `
   .fav { background:var(--secondary-background-color); color:var(--secondary-text-color); }
   .shut { background:var(--error-color,#db4437); color:#fff; }
   .cprice { margin-left:auto; font-size:14px; font-weight:700; color:var(--primary-text-color); }
+  .adhoc { font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; letter-spacing:.3px; }
+  .a-yes { background:#e3f2fd; color:#0d47a1; } .a-no { background:var(--secondary-background-color); color:var(--secondary-text-color); text-decoration:line-through; }
   .kw { color:#fff; } .k-hpc { background:#1b5e20; } .k-fast { background:#2e7d32; } .k-ac { background:#689f38; } .k-slow { background:#78909c; }
   h3 { margin:4px 0 0; font-size:16px; line-height:1.25; }
   .pkg { color:var(--secondary-text-color); font-size:13px; }
