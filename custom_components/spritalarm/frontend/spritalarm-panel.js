@@ -46,9 +46,9 @@ const chargePrice = (s) =>
 // ad hoc charging badge: yes (with how to pay), no, or nothing when unknown
 const adhocBadge = (s) =>
   s.adhoc === true
-    ? `<span class="adhoc a-yes" title="Laden ohne Vertrag oder Ladekarte${s.adhoc_via?.length ? `: ${esc(s.adhoc_via.join(", "))}` : ""}">Ad-hoc ✓</span>`
+    ? `<span class="adhoc a-yes" title="Laden ohne Vertrag oder Ladekarte${s.adhoc_via?.length ? `: ${esc(s.adhoc_via.join(", "))}` : ""}">A-H</span>`
     : s.adhoc === false
-      ? `<span class="adhoc a-no" title="Laut Daten nur mit Ladekarte oder Vertrag">kein Ad-hoc</span>`
+      ? `<span class="adhoc a-no" title="Laut Daten nur mit Ladekarte oder Vertrag">A-H</span>`
       : "";
 
 class SpritAlarmPanel extends HTMLElement {
@@ -476,8 +476,9 @@ const STYLE = `
   .fav { background:var(--secondary-background-color); color:var(--secondary-text-color); }
   .shut { background:var(--error-color,#db4437); color:#fff; }
   .cprice { margin-left:auto; font-size:14px; font-weight:700; color:var(--primary-text-color); }
-  .adhoc { font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; letter-spacing:.3px; }
-  .a-yes { background:#e3f2fd; color:#0d47a1; } .a-no { background:var(--secondary-background-color); color:var(--secondary-text-color); text-decoration:line-through; }
+  .adhoc { font-size:10px; font-weight:800; padding:2px 7px 2px 6px; border-radius:4px; letter-spacing:.5px; }
+  .a-yes { background:#1565c0; color:#fff; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85), 0 0 0 1px #1565c0; }
+  .a-no { color:var(--secondary-text-color); box-shadow:inset 0 0 0 1px var(--divider-color); text-decoration:line-through; font-weight:700; }
   .kw { color:#fff; } .k-hpc { background:#1b5e20; } .k-fast { background:#2e7d32; } .k-ac { background:#689f38; } .k-slow { background:#78909c; }
   h3 { margin:4px 0 0; font-size:16px; line-height:1.25; }
   .pkg { color:var(--secondary-text-color); font-size:13px; }
