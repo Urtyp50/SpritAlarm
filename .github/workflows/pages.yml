@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the tags, for the version number
 
       - name: Seite zusammenstellen
         run: |
@@ -39,10 +41,14 @@ jobs:
           cp -r pwa/. _site/
           rm _site/build_charging.py
           cp custom_components/spritalarm/frontend/spritalarm-card.js _site/
-          VERSION="$(python3 -c "import json;print(json.load(open('custom_components/spritalarm/manifest.json'))['version'])")"
+          # version of the last release tag (v0.2.0 -> 0.2.0); manifest.json only as a fallback,
+          # because the release workflow sets the version in the ZIP and not in the repository
+          VERSION="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null | sed 's/^v//')"
+          [ -n "$VERSION" ] || VERSION="$(python3 -c "import json;print(json.load(open('custom_components/spritalarm/manifest.json'))['version'])")"
           # new cache name on every deploy, so installed apps fetch the new files
           sed -i "s/__VERSION__/${VERSION}-${GITHUB_SHA::7}/" _site/sw.js
-          sed -i "s/data-version=\"dev\"/data-version=\"${VERSION}\"/" _site/index.html
+          # web app changes go live without a release: the commit tells the builds apart
+          sed -i "s/data-version=\"dev\"/data-version=\"${VERSION} (${GITHUB_SHA::7})\"/" _site/index.html
 
       - name: Ladestationen Österreich (OpenStreetMap)
         run: python3 pwa/build_charging.py _site/data/charging-at.json

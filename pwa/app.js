@@ -148,6 +148,29 @@ function chargePrice(text) {
   return [found.kwh ?? null, found.min ?? null];
 }
 const count = (v) => { const m = /^\d+/.exec(String(v || "")); return m ? Number(m[0]) : null; };
+// Ad hoc charging (no contract, no charging card) from the payment tags, as in sources/charging.py:
+// [true|false|null, ["Kreditkarte", ...]]. "no" counts only for the first group (cash "no" is common).
+const ADHOC_TAGS = {
+  "payment:credit_cards": "Kreditkarte", "payment:visa": "Kreditkarte", "payment:mastercard": "Kreditkarte",
+  "payment:debit_cards": "Bankomatkarte", "payment:maestro": "Bankomatkarte", "authentication:debit_card": "Bankomatkarte",
+  "payment:cards": "Karte", "payment:contactless": "kontaktlos", "payment:visa_contactless": "kontaktlos",
+  "payment:mastercard_contactless": "kontaktlos", "payment:apple_pay": "kontaktlos", "payment:google_pay": "kontaktlos",
+  "authentication:contactless": "kontaktlos", "payment:qr_code": "QR-Code/Web", "payment:paypal": "QR-Code/Web",
+};
+const ADHOC_TAGS_YES_ONLY = { "payment:cash": "bar", "payment:coins": "bar", "authentication:none": "ohne Anmeldung" };
+function adhocOf(t) {
+  const via = [];
+  let saidNo = false;
+  for (const [table, noCounts] of [[ADHOC_TAGS, true], [ADHOC_TAGS_YES_ONLY, false]]) {
+    for (const [k, label] of Object.entries(table)) {
+      const v = String(t[k] || "").toLowerCase();
+      if (v === "yes" && !via.includes(label)) via.push(label);
+      else if (v === "no" && noCounts) saidNo = true;
+    }
+  }
+  if (/ad[\s-]?hoc/i.test(["charge", "description", "note", "payment:note"].map((k) => t[k] || "").join(" ")) && !via.includes("Ad-hoc")) via.push("Ad-hoc");
+  return via.length ? [true, via] : [saidNo ? false : null, via];
+}
 
 // Stations within the radius, nearest first. First from the nightly file next to the app
 // (all of Austria, built by GitHub Actions: nothing about the position leaves the phone),
@@ -180,6 +203,7 @@ async function loadCharging() {
         const town = [t["addr:postcode"], t["addr:city"]].filter(Boolean).join(" ");
         const operator = t.operator || t.network || t.brand || null;
         const [price_kwh, price_min] = chargePrice(t.charge);
+        const [adhoc, adhoc_via] = adhocOf(t);
         const max = powers.length ? Math.max(...powers) : null;
         stations.push({
           id: `osm-${el.type || "node"}-${el.id}`, name: t.name || operator || "Ladestation", operator,
@@ -187,7 +211,7 @@ async function loadCharging() {
           distance_km: round(d, 2), max_power_kw: max, points: count(t.capacity) || count(t["capacity:motorcar"]),
           connectors, opening_hours: t.opening_hours || null,
           fee: t.charge || { no: "kostenlos", yes: "kostenpflichtig" }[t.fee] || null,
-          price_kwh, price_min, source: "openstreetmap", fast: !!(max && max >= FAST_KW),
+          price_kwh, price_min, adhoc, adhoc_via, source: "openstreetmap", fast: !!(max && max >= FAST_KW),
         });
       }
       stations.sort((a, b) => a.distance_km - b.distance_km);
@@ -214,7 +238,7 @@ async function loadChargingFile(key, radius) {
     if (d > radius) continue;
     stations.push({
       operator: null, address: null, max_power_kw: null, points: null, opening_hours: null, fee: null,
-      price_kwh: null, price_min: null, ...s, connectors: (s.connectors || []).map((c) => ({ power_kw: null, count: 1, ...c })),
+      price_kwh: null, price_min: null, adhoc: null, adhoc_via: [], ...s, connectors: (s.connectors || []).map((c) => ({ power_kw: null, count: 1, ...c })),
       distance_km: round(d, 2), source: "openstreetmap", fast: !!(s.max_power_kw && s.max_power_kw >= FAST_KW),
     });
   }
@@ -502,7 +526,7 @@ function buildHass() {
     const fast = charging.filter((s) => (s.max_power_kw || 0) >= FAST_KW);
     const priced = charging.filter((s) => s.price_kwh != null).sort((a, b) => a.price_kwh - b.price_kwh || a.distance_km - b.distance_km);
     list.push(entity("sensor.spritalarm_ladestationen", "charging", S.charging ? charging.length : null, {
-      source: "openstreetmap", fast_chargers: fast.length,
+      source: "openstreetmap", fast_chargers: fast.length, adhoc_stations: charging.filter((s) => s.adhoc).length,
       nearest_fast_charger: fast[0] ? fast[0].name : null, nearest_fast_charger_km: fast[0] ? fast[0].distance_km : null,
       stations_with_price: priced.length, cheapest_price_kwh: priced[0] ? priced[0].price_kwh : null,
       cheapest_price_station: priced[0] ? priced[0].name : null, stations: charging,

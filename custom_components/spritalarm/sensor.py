@@ -151,6 +151,7 @@ class ChargingSensor(SpritAlarmEntity, SensorEntity):
             "nearest_fast_charger": nearest_fast.name if nearest_fast else None,
             "nearest_fast_charger_km": nearest_fast.distance_km if nearest_fast else None,
             "stations_with_price": len(priced),
+            "adhoc_stations": sum(1 for s in stations if s.adhoc),
             "cheapest_price_kwh": cheapest.price_kwh if cheapest else None,
             "cheapest_price_station": cheapest.name if cheapest else None,
             "stations": [s.as_dict() for s in stations[:MAX_ROWS_ATTR]],

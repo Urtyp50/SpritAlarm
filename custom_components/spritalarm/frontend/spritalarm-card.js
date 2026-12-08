@@ -444,7 +444,7 @@ class SpritAlarmCard extends HTMLElement {
     const ev = charging.map((s) => {
       const [x, y] = at(s.lat, s.lon);
       if (!inside(x, y)) return "";
-      const tip = [s.name, s.max_power_kw ? this._fmt(s.max_power_kw, 0) + " kW" : null, this._fmt(s.distance_km, 1) + " km"].filter(Boolean).join(" · ");
+      const tip = [s.name, s.max_power_kw ? this._fmt(s.max_power_kw, 0) + " kW" : null, s.adhoc === true ? "Ad-hoc ✓" : s.adhoc === false ? "kein Ad-hoc" : null, this._fmt(s.distance_km, 1) + " km"].filter(Boolean).join(" · ");
       return `<div class="pin ev" data-lat="${s.lat}" data-lon="${s.lon}" style="left:${x}px;top:${y}px" title="${this._esc(tip)}"><ha-icon icon="mdi:lightning-bolt"></ha-icon></div>`;
     }).join("");
     const fuel = stations.slice().reverse().map((s) => {
@@ -723,7 +723,8 @@ class SpritAlarmCard extends HTMLElement {
             const kw = s.max_power_kw;
             const col = !kw ? "#78909c" : kw >= 150 ? "#1b5e20" : kw >= 50 ? SA_GREEN : "#689f38";
             const plugs = (s.connectors || []).map((c) => (c.count > 1 ? c.count + "× " : "") + c.type).join(", ");
-            const meta = [s.operator && s.operator !== s.name ? s.operator : null, plugs || null, s.fee].filter(Boolean).join(" · ");
+            const adhoc = s.adhoc === true ? "Ad-hoc ✓" + (s.adhoc_via && s.adhoc_via.length ? " (" + s.adhoc_via.join(", ") + ")" : "") : s.adhoc === false ? "kein Ad-hoc" : null;
+            const meta = [adhoc, s.operator && s.operator !== s.name ? s.operator : null, plugs || null, s.fee].filter(Boolean).join(" · ");
             return `<div class="row" data-lat="${s.lat}" data-lon="${s.lon}" title="Route planen"><div class="rtop">
               <span class="st kw" style="background:${col}">${kw ? this._fmt(kw, 0) : "?"}<small>kW</small></span>
               <div class="nm"><b>${this._esc(s.name)}</b><em>${this._esc(meta || s.address || " ")}</em></div>

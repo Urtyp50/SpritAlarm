@@ -131,6 +131,7 @@ def parse_overpass(data: dict, lat: float, lon: float, radius_km: float) -> list
         operator = tags.get("operator") or tags.get("network") or tags.get("brand")
         fee = tags.get("charge") or {"no": "kostenlos", "yes": "kostenpflichtig"}.get(tags.get("fee", ""))
         price_kwh, price_min = parse_charge_price(tags.get("charge"))
+        adhoc, adhoc_via = parse_adhoc_osm(tags)
         stations.append(
             ChargingStation(
                 id=f"osm-{el.get('type', 'node')}-{el.get('id')}",
@@ -147,11 +148,74 @@ def parse_overpass(data: dict, lat: float, lon: float, radius_km: float) -> list
                 fee=fee,
                 price_kwh=price_kwh,
                 price_min=price_min,
+                adhoc=adhoc,
+                adhoc_via=adhoc_via,
                 source="openstreetmap",
             )
         )
     stations.sort(key=lambda s: s.distance_km or 0)
     return stations
+
+
+# OSM tags that mean "pay on the spot, no contract" -> label. The "no" of the first group also
+# says the opposite (cash and coins do not: "payment:cash=no" is common at card-only stations).
+ADHOC_TAGS = {
+    "payment:credit_cards": "Kreditkarte",
+    "payment:visa": "Kreditkarte",
+    "payment:mastercard": "Kreditkarte",
+    "payment:debit_cards": "Bankomatkarte",
+    "payment:maestro": "Bankomatkarte",
+    "authentication:debit_card": "Bankomatkarte",
+    "payment:cards": "Karte",
+    "payment:contactless": "kontaktlos",
+    "payment:visa_contactless": "kontaktlos",
+    "payment:mastercard_contactless": "kontaktlos",
+    "payment:apple_pay": "kontaktlos",
+    "payment:google_pay": "kontaktlos",
+    "authentication:contactless": "kontaktlos",
+    "payment:qr_code": "QR-Code/Web",
+    "payment:paypal": "QR-Code/Web",
+}
+ADHOC_TAGS_YES_ONLY = {
+    "payment:cash": "bar",
+    "payment:coins": "bar",
+    "authentication:none": "ohne Anmeldung",
+}
+_ADHOC_TEXT = re.compile(r"ad[\s-]?hoc", re.I)
+
+
+def parse_adhoc_osm(tags: dict) -> tuple[bool | None, list[str]]:
+    """Whether a station can be used ad hoc (no contract, no charging card), from OSM tags.
+
+    Most stations have no payment tags at all: then the answer is None (unknown).
+    """
+    via: list[str] = []
+    said_no = False
+    for table in (ADHOC_TAGS, ADHOC_TAGS_YES_ONLY):
+        for key, label in table.items():
+            value = str(tags.get(key, "")).lower()
+            if value == "yes" and label not in via:
+                via.append(label)
+            elif value == "no" and table is ADHOC_TAGS:
+                said_no = True
+    text = " ".join(str(tags.get(k, "")) for k in ("charge", "description", "note", "payment:note"))
+    if _ADHOC_TEXT.search(text) and "Ad-hoc" not in via:
+        via.append("Ad-hoc")
+    if via:
+        return True, via
+    return (False if said_no else None), via
+
+
+# Open Charge Map usage types: 5 = "Public - Pay At Location", 4 = "Public - Membership Required"
+def parse_adhoc_ocm(poi: dict) -> tuple[bool | None, list[str]]:
+    if _ADHOC_TEXT.search(str(poi.get("UsageCost") or "")):
+        return True, ["Ad-hoc"]
+    usage = poi.get("UsageTypeID")
+    if usage == 5:
+        return True, ["vor Ort zahlen"]
+    if usage == 4:
+        return False, []
+    return None, []
 
 
 def ocm_params(lat: float, lon: float, radius_km: float) -> dict:
@@ -189,6 +253,7 @@ def parse_ocm(data: list, lat: float, lon: float, radius_km: float) -> list[Char
         powers = [c.power_kw for c in connectors if c.power_kw]
         town = " ".join(str(x) for x in (a.get("Postcode"), a.get("Town")) if x)
         price_kwh, price_min = parse_charge_price(poi.get("UsageCost"))
+        adhoc, adhoc_via = parse_adhoc_ocm(poi)
         stations.append(
             ChargingStation(
                 id=f"ocm-{poi.get('ID')}",
@@ -205,6 +270,8 @@ def parse_ocm(data: list, lat: float, lon: float, radius_km: float) -> list[Char
                 fee=poi.get("UsageCost"),
                 price_kwh=price_kwh,
                 price_min=price_min,
+                adhoc=adhoc,
+                adhoc_via=adhoc_via,
                 source="openchargemap",
             )
         )

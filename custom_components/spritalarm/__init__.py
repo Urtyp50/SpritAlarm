@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 import homeassistant.helpers.config_validation as cv
+from homeassistant.loader import async_get_integration
 
 from .const import (
     CONF_COMMUTE_DETOUR,
@@ -36,6 +37,7 @@ FRONTEND_DIR = Path(__file__).parent / "frontend"
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    hass.data[f"{DOMAIN}_version"] = str((await async_get_integration(hass, DOMAIN)).version or "")
     websocket_api.async_register_command(hass, ws_data)
 
     async def refresh(call: ServiceCall) -> None:
@@ -133,6 +135,7 @@ def ws_data(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
         msg["id"],
         {
             "configured": True,
+            "version": hass.data.get(f"{DOMAIN}_version"),
             "updated": data.updated.isoformat() if data and data.updated else None,
             "errors": data.errors if data else {},
             "fuel_names": {f: FUEL_NAMES[f] for f in coordinator.fuel_types},

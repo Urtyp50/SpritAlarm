@@ -218,3 +218,28 @@ def test_search_parse():
                                   "address": {"road": "Stadtplatz", "town": "Steyr", "state": "Oberösterreich"}}])[2] == "Stadtplatz, Steyr"
     assert commute.parse_search([]) is None and commute.parse_search(None) is None
     assert commute.search_params(" Linz ")["q"] == "Linz" and commute.search_params("x")["countrycodes"] == "at"
+
+
+def test_adhoc_osm():
+    p = charging.parse_adhoc_osm
+    assert p({}) == (None, [])
+    assert p({"payment:credit_cards": "yes", "payment:visa_contactless": "yes", "payment:mastercard": "yes"}) == (
+        True, ["Kreditkarte", "kontaktlos"])
+    assert p({"authentication:none": "yes"}) == (True, ["ohne Anmeldung"])
+    assert p({"payment:cards": "no", "payment:membership_card": "yes"}) == (False, [])
+    assert p({"payment:cash": "no"}) == (None, [])  # card-only stations say this too
+    assert p({"payment:app": "yes"}) == (None, [])  # an app usually needs an account
+    assert p({"description": "Ad-hoc Laden per QR-Code"}) == (True, ["Ad-hoc"])
+    assert p({"payment:qr_code": "no", "payment:contactless": "yes"}) == (True, ["kontaktlos"])
+
+
+def test_adhoc_in_stations():
+    stations = {s.id: s for s in charging.parse_overpass(_load("overpass_charging.json"), *HOME, 50)}
+    assert any(s.adhoc for s in stations.values())
+    assert all(s.adhoc is None and not s.adhoc_via for s in stations.values() if s.id == "osm-node-8825211511")
+    s = next(s for s in stations.values() if s.adhoc)
+    assert ChargingStation.from_dict(s.as_dict()) == s
+    assert charging.parse_adhoc_ocm({"UsageTypeID": 5}) == (True, ["vor Ort zahlen"])
+    assert charging.parse_adhoc_ocm({"UsageTypeID": 4}) == (False, [])
+    assert charging.parse_adhoc_ocm({"UsageTypeID": 1, "UsageCost": "Adhoc 0,69 €/kWh"}) == (True, ["Ad-hoc"])
+    assert charging.parse_adhoc_ocm({}) == (None, [])

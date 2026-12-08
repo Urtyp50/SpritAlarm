@@ -79,6 +79,10 @@ class ChargingStation:
     # parsed from the fee text when it names a price, e.g. "0,59 €/kWh"
     price_kwh: float | None = None
     price_min: float | None = None
+    # ad hoc charging (without a contract or a charging card): True, False or None when unknown,
+    # and how to pay, e.g. ["Kreditkarte", "kontaktlos"]
+    adhoc: bool | None = None
+    adhoc_via: list[str] = field(default_factory=list)
     source: str = "openstreetmap"
 
     @property
