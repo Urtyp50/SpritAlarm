@@ -2,7 +2,7 @@
 
 # SpritAlarm
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/marketplace/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-18BCF2.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Integration](https://img.shields.io/badge/Typ-Integration-blue.svg)](#installation)
 [![Version](https://img.shields.io/github/v/release/Urtyp50/SpritAlarm?filter=v*&label=Version)](https://github.com/Urtyp50/SpritAlarm/releases)
@@ -31,13 +31,17 @@ Home-Assistant-Integration, die die **günstigsten Tankstellen** und **E-Ladesta
 
 ## Installation
 
-### Über HACS / Marketplace (benutzerdefiniertes Repository)
+### Über den Marketplace
 
-1. HACS → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/Urtyp50/SpritAlarm`, Typ **Integration**
-2. *SpritAlarm* installieren und Home Assistant neu starten
-3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → SpritAlarm*
+SpritAlarm gibt es im **Marketplace** von Home Assistant (ab Home Assistant 2026.11, ersetzt HACS):
 
-### Manuell
+1. *Einstellungen → Marketplace*, nach **SpritAlarm** suchen
+2. **Installieren** wählen und bestätigen; die Einrichtung öffnet sich danach von selbst, ohne Neustart
+3. Später einrichten: *Einstellungen → Geräte & Dienste → Integration hinzufügen → SpritAlarm*
+
+Updates kommen ebenfalls über den Marketplace; danach Home Assistant neu starten (eine Reparaturmeldung erinnert daran). Wer SpritAlarm früher über HACS installiert hatte, muss nichts tun: Home Assistant übernimmt es beim Update auf 2026.11 automatisch in den Marketplace.
+
+### Manuell (ältere Home-Assistant-Versionen ab 2025.8)
 
 Den Ordner `custom_components/spritalarm` nach `config/custom_components/` kopieren und Home Assistant neu starten.
 

@@ -28,7 +28,7 @@ jobs:
               f.write("\n")
           PY
 
-      # HACS zählt Downloads nur über diesen Release-Anhang (siehe hacs.json)
+      # Der Marketplace (früher HACS) zählt Downloads nur über diesen Release-Anhang (siehe hacs.json)
       - name: ZIP bauen
         run: |
           cd custom_components/spritalarm
@@ -39,4 +39,4 @@ jobs:
           name: SpritAlarm ${{ github.ref_name }}
           make_latest: true
           files: spritalarm.zip
-          body: Integration für Home Assistant. Installieren oder aktualisieren über HACS bzw. den Marketplace.
+          body: Integration für Home Assistant. Installieren oder aktualisieren über den Marketplace (Einstellungen → Marketplace, ab Home Assistant 2026.11).
