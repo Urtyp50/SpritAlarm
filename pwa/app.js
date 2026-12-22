@@ -70,8 +70,9 @@ async function fetchWithin(url, options, ms) {
 }
 
 // ------------------------------------------------------------- fuel prices
-// E-Control answers with the stations around a point; by law only the cheapest come with a price.
-async function fetchFuel(fuel, at = S.home) {
+// E-Control answers with the ten stations around a point; by law only the cheapest five come
+// with a price. Distances are from home, also when asking about another point.
+async function fetchFuel(fuel, at = S.home, from = at) {
   const p = new URLSearchParams({ latitude: at.lat.toFixed(3), longitude: at.lon.toFixed(3), fuelType: fuel, includeClosed: "true" });
   const resp = await fetchWithin(`${ECONTROL}?${p}`, { headers: { Accept: "application/json" } }, 20e3);
   if (!resp.ok) throw new Error(`E-Control ${resp.status}`);
@@ -87,7 +88,7 @@ async function fetchFuel(fuel, at = S.home) {
       address: String(loc.address || "").trim(), city: [loc.postalCode, String(loc.city || "").trim()].filter(Boolean).join(" "),
       lat: round(loc.latitude, 6), lon: round(loc.longitude, 6),
       open: !!raw.open, price: price != null ? Number(price) : null,
-      distance_km: round(km(at.lat, at.lon, loc.latitude, loc.longitude), 2),
+      distance_km: round(km(from.lat, from.lon, loc.latitude, loc.longitude), 2),
     });
   }
   return out;
@@ -97,10 +98,40 @@ const sortStations = (list) => list.slice().sort((a, b) =>
 const within = (list) => (S.radius ? list.filter((s) => s.distance_km <= S.radius) : list);
 const cheapest = (list) => sortStations(list).find((s) => s.price != null && s.open) || null;
 
+// Which stations get a price depends on the point asked about: one that is not among the
+// cheapest five around home can be among them around a point next to it. So E-Control is asked
+// around home and around a ring of points about it (like the integration), and a price found
+// anywhere wins.
+const RING_POINTS = 6;
+function probePoints(home, radius) {
+  const d = radius ? Math.min(Math.max(radius * 0.7, 1.5), 4) : 3;
+  const dlat = d / 111.32, dlon = d / (111.32 * Math.max(Math.cos((home.lat * Math.PI) / 180), 0.1));
+  return Array.from({ length: RING_POINTS }, (_, i) => {
+    const a = (2 * Math.PI * i) / RING_POINTS;
+    return { lat: home.lat + dlat * Math.cos(a), lon: home.lon + dlon * Math.sin(a) };
+  });
+}
+function mergeStations(batches) {
+  const byId = new Map();
+  for (const s of batches.flat()) {
+    const have = byId.get(s.id);
+    if (!have) byId.set(s.id, s); else if (have.price == null && s.price != null) have.price = s.price;
+  }
+  return sortStations([...byId.values()]);
+}
+async function fetchFuelAround(fuel) {
+  const home = await fetchFuel(fuel);   // must work; a ring point only adds prices
+  const ring = probePoints(S.home, S.radius), batches = [home];
+  for (let i = 0; i < ring.length; i += 3) {   // three at a time, to go easy on E-Control
+    batches.push(...await Promise.all(ring.slice(i, i + 3).map((p) => fetchFuel(fuel, p, S.home).catch(() => []))));
+  }
+  return mergeStations(batches);
+}
+
 async function loadFuels() {
   if (!S.home) return;
   const fuels = Object.keys(FUEL_NAMES);
-  const results = await Promise.allSettled(fuels.map((f) => fetchFuel(f)));
+  const results = await Promise.allSettled(fuels.map((f) => fetchFuelAround(f)));
   const next = {}, errors = {};
   results.forEach((r, i) => {
     const f = fuels[i];

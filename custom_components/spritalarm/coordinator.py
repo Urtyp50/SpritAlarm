@@ -240,10 +240,23 @@ class SpritAlarmCoordinator(DataUpdateCoordinator[SpritData]):
             return await resp.json(content_type=None)
 
     async def _fetch_fuel(self, fuel: str) -> list[FuelStation]:
+        """Around home and a ring of points about it (see sources/econtrol.py), merged."""
         lat, lon = self.home
-        raw = await self._get_json(econtrol.URL, econtrol.params(lat, lon, fuel))
-        stations = econtrol.parse(raw, fuel, lat, lon, self.brand_names)
-        return econtrol.within(stations, self.radius_km)
+        home, *ring = econtrol.probe_points(lat, lon, self.radius_km)
+        limit = asyncio.Semaphore(COMMUTE_PARALLEL)
+
+        async def around(point: tuple[float, float], must: bool) -> list[FuelStation]:
+            try:
+                async with limit:
+                    raw = await self._get_json(econtrol.URL, econtrol.params(*point, fuel))
+            except Exception:
+                if must:
+                    raise
+                return []  # a ring point only adds prices: without it the list is still right
+            return econtrol.parse(raw, fuel, lat, lon, self.brand_names)
+
+        batches = await asyncio.gather(around(home, True), *(around(p, False) for p in ring))
+        return econtrol.within(econtrol.merge(list(batches)), self.radius_km)
 
     async def _fetch_commute(self) -> dict:
         """Stations along the commute for every fuel type (see sources/commute.py)."""

@@ -1,10 +1,15 @@
 """Fuel prices from the official Spritpreisrechner of E-Control (Austria).
 
 The API needs no key. It answers with the ten stations around a point; by law only
-the cheapest of them come with a price (the others are listed without one).
+the cheapest five of them come with a price (the others are listed without one). Which
+stations get a price therefore depends on the point asked about: a station that is not
+among the cheapest five around home can be among them around a point next to it. So the
+prices are asked for around home and around a ring of points about it, and merged.
 """
 
 from __future__ import annotations
+
+from math import cos, pi, radians, sin
 
 from ..models import FuelStation, brand_of, distance_km
 
@@ -19,6 +24,37 @@ def params(lat: float, lon: float, fuel: str) -> dict:
         "fuelType": fuel,
         "includeClosed": "true",
     }
+
+
+RING_POINTS = 6
+RING_SHARE = 0.7  # ring distance as a share of the radius ...
+RING_MIN_KM, RING_MAX_KM = 1.5, 4.0  # ... within these bounds
+RING_DEFAULT_KM = 3.0  # without a radius
+
+
+def probe_points(lat: float, lon: float, radius_km: float | None) -> list[tuple[float, float]]:
+    """Home first, then a ring of points around it to ask E-Control about."""
+    d = min(max(radius_km * RING_SHARE, RING_MIN_KM), RING_MAX_KM) if radius_km else RING_DEFAULT_KM
+    dlat = d / 111.32
+    dlon = d / (111.32 * max(cos(radians(lat)), 0.1))
+    ring = [
+        (lat + dlat * cos(2 * pi * i / RING_POINTS), lon + dlon * sin(2 * pi * i / RING_POINTS))
+        for i in range(RING_POINTS)
+    ]
+    return [(lat, lon), *ring]
+
+
+def merge(batches: list[list[FuelStation]]) -> list[FuelStation]:
+    """Each station once, cheapest first; a price found around any point wins."""
+    by_id: dict[int, FuelStation] = {}
+    for batch in batches:
+        for s in batch:
+            have = by_id.get(s.id)
+            if have is None:
+                by_id[s.id] = s
+            elif have.price is None and s.price is not None:
+                have.price = s.price
+    return sorted(by_id.values(), key=sort_key)
 
 
 def parse(data: list, fuel: str, home_lat: float, home_lon: float, brands: list[str]) -> list[FuelStation]:
