@@ -243,3 +243,29 @@ def test_adhoc_in_stations():
     assert charging.parse_adhoc_ocm({"UsageTypeID": 4}) == (False, [])
     assert charging.parse_adhoc_ocm({"UsageTypeID": 1, "UsageCost": "Adhoc 0,69 €/kWh"}) == (True, ["Ad-hoc"])
     assert charging.parse_adhoc_ocm({}) == (None, [])
+
+
+def test_econtrol_probe_points_ring():
+    from spritalarm.models import distance_km
+
+    points = econtrol.probe_points(*HOME, 5)
+    assert points[0] == HOME and len(points) == 1 + econtrol.RING_POINTS
+    for lat, lon in points[1:]:
+        assert abs(distance_km(*HOME, lat, lon) - 3.5) < 0.05  # 0.7 x radius
+    # small, large and no radius stay within the bounds
+    for radius, want in ((1, 1.5), (20, 4.0), (None, 3.0)):
+        lat, lon = econtrol.probe_points(*HOME, radius)[1]
+        assert abs(distance_km(*HOME, lat, lon) - want) < 0.05
+
+
+def test_econtrol_merge_any_price_wins():
+    home = econtrol.parse(_load("econtrol_die.json"), "DIE", *HOME, BRANDS)
+    unpriced = next(s for s in home if s.price is None)
+    # around a ring point the same station is among the cheapest
+    ring = [dataclass_replace(s, price=1.5) if s.id == unpriced.id else dataclass_replace(s, price=None) for s in home]
+    merged = econtrol.merge([home, ring])
+    assert len(merged) == len(home)  # each station once
+    assert merged[0].id == unpriced.id and merged[0].price == 1.5  # cheapest first
+    assert sum(s.price is not None for s in merged) == 6
+    # a price from home is not replaced by a missing one
+    assert all(s.price is not None for s in merged if any(h.id == s.id and h.price for h in home))

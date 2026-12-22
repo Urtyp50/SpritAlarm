@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 import pytest
@@ -35,12 +36,9 @@ async def steyr(hass: HomeAssistant):
 
 @pytest.fixture
 def mock_sources(aioclient_mock):
-    aioclient_mock.get(
-        econtrol.URL, params=econtrol.params(48.039, 14.419, "DIE"), text=(FIXTURES / "econtrol_die.json").read_text()
-    )
-    aioclient_mock.get(
-        econtrol.URL, params=econtrol.params(48.039, 14.419, "GAS"), text=(FIXTURES / "econtrol_gas.json").read_text()
-    )
+    # home and every point of the ring around it: the Steyr answer
+    aioclient_mock.get(re.compile(r"by-address\?.*fuelType=DIE"), text=(FIXTURES / "econtrol_die.json").read_text())
+    aioclient_mock.get(re.compile(r"by-address\?.*fuelType=GAS"), text=(FIXTURES / "econtrol_gas.json").read_text())
     # nightly file not reachable: the integration falls back to Overpass
     aioclient_mock.get(charging.PUBLISHED_URL, status=404)
     aioclient_mock.post(charging.OVERPASS_URLS[0], text=(FIXTURES / "overpass_charging.json").read_text())
@@ -135,7 +133,6 @@ async def test_websocket(hass: HomeAssistant, steyr, mock_sources, hass_ws_clien
 
 
 # ------------------------------------------------------------------ commuter mode
-import re  # noqa: E402
 
 from custom_components.spritalarm.sources import commute  # noqa: E402
 
